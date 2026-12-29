@@ -11,7 +11,7 @@
 
 ## 🌐 在线体验
 
-- **在线版（GitHub Pages）**：https://jyranN.github.io/chemistry-lab-3d/lab-index.html
+- **在线版（GitHub Pages）**：https://jyrann.github.io/chemistry-lab-3d/lab-index.html
 - **单文件离线版**：直接下载仓库根目录的 [`lab-standalone.html`](./lab-standalone.html)，双击用 Chrome / Edge / Safari 打开即可（推荐桌面端，支持鼠标拖拽旋转 3D 视角）
 - **本地运行**：
 
