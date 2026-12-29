@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铁的腐蚀与防锈 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `铁的腐蚀与防锈`,
+  eq: `4 Fe + 3 O₂ + 2 H₂O → 2 Fe₂O₃ · H₂O`,
+  brief: `三支试管对照：干燥、潮湿、油封，只有潮湿组生锈`,
+  goals: ["通过对照实验理解铁生锈的条件", "理解吸氧腐蚀的电化学原理", "认识常用防锈方法"],
+  principle: ["铁生锈需要同时接触 O₂ 和 H₂O：干燥空气中只接触 O₂、油封隔绝空气，铁钉均保持光亮。", "吸氧腐蚀：负极 Fe − 2e⁻ → Fe²⁺；正极 O₂ + 2 H₂O + 4e⁻ → 4 OH⁻，最终生成疏松的铁锈 Fe₂O₃ · xH₂O。", "破坏任一条件即可防锈：保持干燥、刷漆、涂油、镀保护层、烤蓝等。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { started: false, rusted: false, _tick: 0 },
+  checklist: [
+    { key: 'started', text: '开始观察三组对照实验' },
+    { key: 'rusted', text: '观察到潮湿空气中的铁钉生锈' },
+    { text: '能解释干燥与油封组不生锈的原因', check: s => s.started }
+  ],
+  checklistItems: [
+    { text: '开始对照', key: 'started' },
+    { text: '铁钉生锈', key: 'rusted' }
+  ],
+  svg: `
+    <rect x="0" y="460" width="800" height="80" fill="#d8dee6"/>
+    <rect x="0" y="460" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 试管 1：干燥剂 -->
+    <g class="hit" data-object="tube-dry">
+      <path d="M170 250 L170 418 Q170 442 195 442 Q220 442 220 418 L220 250" fill="rgba(220,235,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect x="174" y="420" width="42" height="18" fill="#d9c9a8"/>
+      <g fill="#e6dcc4"><circle cx="184" cy="424" r="3"/><circle cx="196" cy="428" r="3"/><circle cx="208" cy="423" r="3"/></g>
+      <rect id="nail1" x="192" y="300" width="7" height="110" rx="2" fill="#9aa6b4"/>
+      <circle cx="195.5" cy="298" r="9" fill="#9aa6b4"/>
+      <text x="195" y="240" text-anchor="middle" font-size="10" fill="#627386">干燥空气</text>
+      <text x="195" y="472" text-anchor="middle" font-size="10" fill="#627386">干燥剂</text>
+    </g>
+
+    <!-- 试管 2：潮湿空气 -->
+    <g class="hit" data-object="tube-wet">
+      <path d="M350 250 L350 418 Q350 442 375 442 Q400 442 400 418 L400 250" fill="rgba(220,235,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect x="354" y="330" width="42" height="108" fill="rgba(170,205,235,.35)"/>
+      <rect id="nail2" x="372" y="300" width="7" height="110" rx="2" fill="#9aa6b4"/>
+      <circle cx="375.5" cy="298" r="9" fill="#9aa6b4"/>
+      <path id="rust" d="M370 306 Q366 340 372 366 Q378 392 372 408 L380 408 Q386 380 380 352 Q376 330 380 306 Z" fill="#8a4a22" opacity="0"/>
+      <text x="375" y="240" text-anchor="middle" font-size="10" fill="#627386">潮湿空气</text>
+      <text x="375" y="472" text-anchor="middle" font-size="10" fill="#627386">水 + O₂</text>
+    </g>
+
+    <!-- 试管 3：植物油封 -->
+    <g class="hit" data-object="tube-oil">
+      <path d="M530 250 L530 418 Q530 442 555 442 Q580 442 580 418 L580 250" fill="rgba(220,235,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect x="534" y="330" width="42" height="108" fill="rgba(170,205,235,.3)"/>
+      <rect x="534" y="252" width="42" height="26" fill="rgba(230,205,120,.6)"/>
+      <rect id="nail3" x="552" y="300" width="7" height="110" rx="2" fill="#9aa6b4"/>
+      <circle cx="555.5" cy="298" r="9" fill="#9aa6b4"/>
+      <text x="555" y="240" text-anchor="middle" font-size="10" fill="#627386">植物油密封</text>
+      <text x="555" y="472" text-anchor="middle" font-size="10" fill="#627386">隔绝空气</text>
+    </g>
+
+    <!-- 开始观察 -->
+    <g class="hit" data-object="start">
+      <rect x="646" y="300" width="96" height="52" rx="12" fill="#eaf3ff" stroke="#4a90e2" stroke-width="2"/>
+      <text x="694" y="322" text-anchor="middle" font-size="13" font-weight="700" fill="#4a90e2">开始观察</text>
+      <text x="694" y="340" text-anchor="middle" font-size="9" fill="#627386">（约 2 周）</text>
+    </g>
+
+    <text x="400" y="512" text-anchor="middle" font-size="11" fill="#6a7484">铁生锈条件：与氧气和水同时接触；破坏任一条件即可防锈</text>
+  `,
+  actions: {
+    'start': function (obj, c) {
+      if (c.state.started) { c.toast('对照实验正在进行'); return; }
+      c.state.started = true;
+      c.addLog('将三支试管静置观察：干燥剂组、潮湿空气组、植物油封组', 'ev');
+      c.startReaction();
+    },
+    'tube-dry': function (obj, c) {
+      c.addLog('干燥剂组：没有水，铁钉表面光亮，不生锈', 'ev');
+      c.toast('缺少水，铁钉不生锈');
+    },
+    'tube-wet': function (obj, c) {
+      if (c.state.rusted) {
+        c.addLog('潮湿组：铁钉表面出现红褐色铁锈 → 与 O₂ 和水共同作用', 'warn');
+        c.toast('铁钉生锈了', 1400, 'danger');
+      } else {
+        c.toast('潮湿空气组同时接触水和氧气，最容易生锈');
+      }
+    },
+    'tube-oil': function (obj, c) {
+      c.addLog('植物油组：油层隔绝空气，铁钉不生锈', 'ev');
+      c.toast('隔绝氧气，铁钉不生锈');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 40);
+    c.$('#rust').setAttribute('opacity', p.toFixed(2));
+    c.$('#nail2').setAttribute('fill', p > .5 ? '#8a5a3a' : '#9aa6b4');
+    if (p >= .85) s.rusted = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    if (s.rusted) {
+      c.addLog('只有潮湿空气中的铁钉生锈，说明铁生锈需要水和氧气', 'ok');
+      c.addLog('防锈思路：刷漆、涂油、镀层、保持干燥', 'ev');
+    }
+  },
+  assess: function (s, c) {
+    s.score = (s.started ? 50 : 0) + (s.rusted ? 50 : 0);
+    s.verdict = s.rusted ? '成功完成三组对照，铁钉生锈条件明确' : '实验未完成';
+  },
+  onReset: function (s) {
+    s.started = false; s.rusted = false; s._tick = 0;
+    const rust = document.querySelector('#rust'); if (rust) rust.setAttribute('opacity', '0');
+    const nail = document.querySelector('#nail2'); if (nail) nail.setAttribute('fill', '#9aa6b4');
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

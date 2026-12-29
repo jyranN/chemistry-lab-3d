@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>过氧化氢催化分解 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `过氧化氢催化分解`,
+  eq: `2 H₂O₂ —MnO₂→ 2 H₂O + O₂ ↑`,
+  brief: `MnO₂ 催化 H₂O₂ 分解，排水法收集氧气`,
+  goals: ["理解催化剂的概念与作用", "掌握排水法收集气体的操作", "学会用带火星木条验满氧气"],
+  principle: ["过氧化氢在催化剂作用下分解：2 H₂O₂ —MnO₂→ 2 H₂O + O₂ ↑。", "MnO₂ 只改变反应速率，其质量和化学性质在反应前后保持不变。", "氧气不易溶于水且不与水反应，可用排水法收集；带火星的木条复燃即证明已集满。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { catalyst: false, peroxide: false, collected: false, _tick: 0 },
+  checklist: [
+    { key: 'catalyst', text: '向锥形瓶中加入少量 MnO₂' },
+    { key: 'peroxide', text: '通过分液漏斗滴加 H₂O₂ 溶液' },
+    { key: 'collected', text: '用排水法收集一瓶氧气' }
+  ],
+  checklistItems: [
+    { text: '加入催化剂', key: 'catalyst' },
+    { text: '滴加 H₂O₂', key: 'peroxide' },
+    { text: '收集 O₂', key: 'collected' }
+  ],
+  svg: `
+    <rect x="0" y="430" width="800" height="110" fill="#d8dee6"/>
+    <rect x="0" y="430" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 铁架台 -->
+    <rect x="152" y="200" width="7" height="230" fill="#8a96a4"/>
+    <rect x="110" y="424" width="90" height="8" rx="3" fill="#6a7484"/>
+    <rect x="157" y="258" width="190" height="5" fill="#8a96a4"/>
+
+    <!-- 分液漏斗 -->
+    <g class="hit" data-object="funnel">
+      <path d="M330 150 L430 150 L392 236 L368 236 Z" fill="rgba(180,210,240,.45)" stroke="#5a7090" stroke-width="2.5"/>
+      <path d="M342 165 L418 165 L394 225 L366 225 Z" fill="rgba(150,190,225,.55)"/>
+      <rect x="374" y="236" width="12" height="60" fill="rgba(170,205,235,.6)" stroke="#5a7090" stroke-width="2"/>
+      <circle cx="380" cy="272" r="7" fill="#5a7090"/>
+      <rect x="386" y="268" width="20" height="7" rx="3" fill="#5a7090" transform="rotate(-24 396 271)"/>
+      <text x="380" y="140" text-anchor="middle" font-size="11" fill="#627386">分液漏斗（H₂O₂）</text>
+    </g>
+
+    <!-- 锥形瓶 -->
+    <path d="M365 297 L365 330 Q305 352 305 397 Q305 427 345 427 L415 427 Q455 427 455 397 Q455 352 395 330 L395 297 Z"
+          fill="rgba(200,225,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+    <path d="M309 374 Q340 364 380 374 Q420 364 451 374 L451 397 Q451 423 415 423 L345 423 Q309 423 309 397 Z"
+          fill="rgba(170,205,235,.45)"/>
+    <rect x="361" y="288" width="38" height="12" rx="4" fill="#8a96a4"/>
+
+    <!-- 瓶内气泡 -->
+    <circle id="bub1" cx="345" cy="400" r="5" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="bub2" cx="370" cy="405" r="4" fill="rgba(255,255,255,.85)" opacity="0"/>
+    <circle id="bub3" cx="398" cy="402" r="6" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="bub4" cx="420" cy="406" r="4" fill="rgba(255,255,255,.85)" opacity="0"/>
+    <circle id="bub5" cx="382" cy="398" r="3" fill="rgba(255,255,255,.9)" opacity="0"/>
+
+    <!-- MnO2 粉末 -->
+    <g id="mno2" opacity="0">
+      <circle cx="348" cy="410" r="4" fill="#3a3a3a"/>
+      <circle cx="361" cy="406" r="3" fill="#4a4a4a"/>
+      <circle cx="375" cy="412" r="4.5" fill="#3a3a3a"/>
+      <circle cx="391" cy="407" r="3.5" fill="#4a4a4a"/>
+      <circle cx="405" cy="412" r="4" fill="#3a3a3a"/>
+      <circle cx="418" cy="408" r="3" fill="#4a4a4a"/>
+    </g>
+
+    <!-- 药匙 -->
+    <g class="hit" data-object="catalyst" id="spoon">
+      <rect x="86" y="392" width="96" height="6" rx="3" fill="#9aa6b4" transform="rotate(-14 134 395)"/>
+      <ellipse cx="190" cy="386" rx="21" ry="10" fill="#c7d3e0" stroke="#8a96a4" stroke-width="1.5"/>
+      <ellipse cx="190" cy="383" rx="13" ry="6" fill="#3a3a3a"/>
+      <text x="140" y="424" text-anchor="middle" font-size="11" fill="#627386">药匙 · MnO₂</text>
+    </g>
+
+    <!-- 导气管 -->
+    <path d="M430 300 Q510 282 560 300 Q590 310 590 340" fill="none" stroke="#5a7090" stroke-width="3"/>
+
+    <!-- 集气瓶 -->
+    <g class="hit" data-object="gasjar">
+      <rect x="530" y="350" width="120" height="78" rx="6" fill="rgba(200,225,245,.12)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect id="jar-water" x="534" y="354" width="112" height="70" fill="rgba(150,195,230,.55)"/>
+      <rect id="jar-gas" x="534" y="354" width="112" height="0" fill="rgba(236,248,255,.85)"/>
+      <circle id="jar-bub1" cx="575" cy="400" r="4" fill="rgba(255,255,255,.9)" opacity="0"/>
+      <circle id="jar-bub2" cx="605" cy="410" r="3" fill="rgba(255,255,255,.9)" opacity="0"/>
+      <text x="590" y="446" text-anchor="middle" font-size="10" fill="#627386">集气瓶（排水法）</text>
+    </g>
+
+    <text x="380" y="500" text-anchor="middle" font-size="11" fill="#6a7484">先加催化剂，再滴加 H₂O₂，用排水法收集氧气</text>
+  `,
+  actions: {
+    'catalyst': function (obj, c) {
+      if (c.state.catalyst) { c.toast('MnO₂ 已经加过了'); return; }
+      c.state.catalyst = true;
+      c.$('#mno2').setAttribute('opacity', '1');
+      c.$('#spoon').setAttribute('opacity', '.3');
+      c.addLog('向锥形瓶中用药匙加入少量黑色 MnO₂ 粉末', 'ev');
+      c.toast('催化剂已加入', 1200, 'ok');
+    },
+    'funnel': function (obj, c) {
+      if (!c.state.catalyst) { c.toast('先向锥形瓶中加入 MnO₂ 催化剂', 1800, 'danger'); return; }
+      if (c.state.peroxide) { c.toast('H₂O₂ 已经滴加过了'); return; }
+      c.state.peroxide = true;
+      c.addLog('打开分液漏斗活塞，逐滴加入过氧化氢溶液', 'ev');
+      c.startReaction();
+    },
+    'gasjar': function (obj, c) {
+      if (c.state.collected) {
+        c.addLog('将带火星的木条伸入集气瓶，木条复燃 → 证明是 O₂', 'ok');
+        c.toast('带火星木条复燃，氧气验满', 1800, 'ok');
+      } else {
+        c.toast('集气瓶内还在排水，继续收集氧气');
+      }
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    for (let i = 1; i <= 5; i++) {
+      const b = c.$('#bub' + i);
+      if (!b) continue;
+      b.setAttribute('cy', 402 - ((t * 9 + i * 16) % 68));
+      b.setAttribute('opacity', '.9');
+    }
+    if (t >= 10) {
+      const p = Math.min(1, (t - 10) / 30);
+      const gasH = 70 * p;
+      c.$('#jar-gas').setAttribute('height', gasH.toFixed(1));
+      c.$('#jar-water').setAttribute('y', (354 + gasH).toFixed(1));
+      c.$('#jar-water').setAttribute('height', (70 - gasH).toFixed(1));
+      c.$('#jar-bub1').setAttribute('opacity', p > .05 ? '.9' : '0');
+      c.$('#jar-bub2').setAttribute('opacity', p > .05 ? '.9' : '0');
+      c.$('#jar-bub1').setAttribute('cy', 400 - ((t * 5) % 30));
+      c.$('#jar-bub2').setAttribute('cy', 408 - ((t * 4 + 8) % 26));
+      if (p >= .95) s.collected = true;
+    }
+    if (t >= 50) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('锥形瓶内剧烈冒泡，集气瓶中的水被排尽', 'ok');
+    c.addLog('2 H₂O₂ —MnO₂→ 2 H₂O + O₂ ↑，MnO₂ 反应前后质量不变', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = s.collected ? 100 : 70;
+    s.verdict = s.collected ? '成功制取并收集一瓶氧气' : '反应已发生，但氧气未收集满';
+  },
+  onReset: function (s) {
+    s.catalyst = false; s.peroxide = false; s.collected = false; s._tick = 0;
+    const mno2 = document.querySelector('#mno2'); if (mno2) mno2.setAttribute('opacity', '0');
+    const spoon = document.querySelector('#spoon'); if (spoon) spoon.setAttribute('opacity', '1');
+    for (let i = 1; i <= 5; i++) {
+      const b = document.querySelector('#bub' + i); if (b) b.setAttribute('opacity', '0');
+    }
+    const gas = document.querySelector('#jar-gas'); if (gas) gas.setAttribute('height', '0');
+    const water = document.querySelector('#jar-water');
+    if (water) { water.setAttribute('y', '354'); water.setAttribute('height', '70'); }
+    ['#jar-bub1', '#jar-bub2'].forEach(sel => {
+      const el = document.querySelector(sel); if (el) el.setAttribute('opacity', '0');
+    });
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

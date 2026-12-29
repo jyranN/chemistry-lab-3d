@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>银镜反应 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `银镜反应`,
+  eq: `CH₃CHO + 2 Ag(NH₃)₂⁺ → CH₃COO⁻ + 2 Ag ↓ + 3 NH₃ + H₂O`,
+  brief: `乙醛与银氨溶液水浴加热，试管内壁析出银镜`,
+  goals: ["掌握银氨溶液的配制方法", "观察醛基的特征反应现象", "理解乙醛的还原性"],
+  principle: ["银氨溶液须临时配制：向 AgNO₃ 溶液中逐滴加入氨水至沉淀恰好溶解，生成 [Ag(NH₃)₂]⁺。", "乙醛中的醛基具有还原性，水浴加热把 Ag⁺ 还原为单质银：CH₃CHO + 2 Ag(NH₃)₂⁺ → CH₃COO⁻ + 2 Ag ↓ + 3 NH₃ + H₂O。", "析出的银均匀附着在试管内壁形成光亮银镜；水浴加热且不振荡是成镜关键，反应后用稀硝酸清洗。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { aldehyde: false, heated: false, mirror: false, temp: 25, _tick: 0 },
+  checklist: [
+    { key: 'aldehyde', text: '向银氨溶液中加入少量乙醛' },
+    { key: 'heated', text: '水浴加热试管' },
+    { key: 'mirror', text: '试管内壁出现光亮的银镜' }
+  ],
+  checklistItems: [
+    { text: '加入乙醛', key: 'aldehyde' },
+    { text: '水浴加热', key: 'heated' },
+    { text: '生成银镜', key: 'mirror' }
+  ],
+  svg: `
+    <defs>
+      <linearGradient id="silver-grad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#aebbc7"/>
+        <stop offset=".3" stop-color="#f4f7fa"/>
+        <stop offset=".55" stop-color="#c3ced8"/>
+        <stop offset=".8" stop-color="#f9fbfd"/>
+        <stop offset="1" stop-color="#a9b6c2"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="470" width="800" height="70" fill="#d8dee6"/>
+    <rect x="0" y="470" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 水浴烧杯 -->
+    <rect x="245" y="280" width="190" height="150" rx="8" fill="rgba(210,232,245,.22)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect id="bath-water" x="249" y="330" width="182" height="96" fill="rgba(170,205,235,.45)"/>
+    <text x="340" y="452" text-anchor="middle" font-size="10" fill="#627386">水浴加热（约 60 ℃）</text>
+
+    <!-- 试管 -->
+    <g class="hit" data-object="tube">
+      <path d="M283 218 L283 362 Q283 386 300 386 Q317 386 317 362 L317 218"
+            fill="rgba(220,235,245,.25)" stroke="#5a7090" stroke-width="2.5"/>
+      <path id="ag-liquid" d="M287 292 L287 362 Q287 382 300 382 Q313 382 313 362 L313 292 Z"
+            fill="rgba(205,225,240,.55)"/>
+      <path id="mirror" d="M287 226 L287 362 Q287 382 300 382 Q313 382 313 362 L313 226 Z"
+            fill="url(#silver-grad)" opacity="0"/>
+      <text x="300" y="208" text-anchor="middle" font-size="10" fill="#627386">试管（银氨溶液）</text>
+    </g>
+
+    <!-- 温度计 -->
+    <g class="hit" data-object="thermo">
+      <rect x="386" y="230" width="9" height="172" rx="4.5" fill="#fbfdff" stroke="#8a96a4" stroke-width="1.5"/>
+      <circle cx="390.5" cy="410" r="8" fill="#d9534f"/>
+      <rect id="merc" x="388" y="352" width="5" height="58" fill="#d9534f"/>
+      <text id="temp-text" x="412" y="256" font-size="12" fill="#2a4060">25 ℃</text>
+    </g>
+
+    <!-- 酒精灯 -->
+    <g class="hit" data-object="burner">
+      <g id="sm-flame" opacity="0">
+        <path d="M340 470 Q322 442 340 416 Q358 442 340 470 Z" fill="#ffb347"/>
+        <path d="M340 460 Q332 443 340 429 Q348 443 340 460 Z" fill="#fff3c4"/>
+      </g>
+      <rect x="322" y="470" width="36" height="12" rx="3" fill="#627386"/>
+      <rect x="314" y="481" width="52" height="12" rx="4" fill="#8a96a4"/>
+    </g>
+
+    <text x="400" y="520" text-anchor="middle" font-size="11" fill="#6a7484">银氨溶液须临时配制，水浴加热不振荡，析出光亮银镜</text>
+  `,
+  actions: {
+    'tube': function (obj, c) {
+      if (c.state.aldehyde) { c.toast('乙醛已加入，可以水浴加热了'); return; }
+      c.state.aldehyde = true;
+      c.addLog('向银氨溶液中滴加少量乙醛，轻轻摇匀', 'ev');
+      c.toast('乙醛已加入', 1200, 'ok');
+    },
+    'burner': function (obj, c) {
+      if (!c.state.aldehyde) { c.toast('先向试管中加入乙醛', 1800, 'danger'); return; }
+      if (c.state.heated) { c.toast('正在水浴加热中'); return; }
+      c.state.heated = true;
+      c.$('#sm-flame').setAttribute('opacity', '1');
+      c.addLog('点燃酒精灯，把试管放入烧杯中进行水浴加热', 'ev');
+      c.startReaction();
+    },
+    'thermo': function (obj, c) {
+      c.toast('温度计读数：' + Math.round(c.state.temp) + ' ℃');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 35);
+    s.temp = 25 + p * 42;
+    c.$('#temp-text').textContent = Math.round(s.temp) + ' ℃';
+    c.$('#merc').setAttribute('y', (352 - p * 62).toFixed(1));
+    c.$('#merc').setAttribute('height', (58 + p * 62).toFixed(1));
+    if (t >= 24) {
+      const q = Math.min(1, (t - 24) / 24);
+      c.$('#mirror').setAttribute('opacity', q.toFixed(2));
+      if (q >= .95) s.mirror = true;
+    }
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('试管内壁附着一层光亮的金属银 → 银镜', 'ok');
+    c.addLog('乙醛被银氨溶液氧化，说明乙醛具有还原性', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.aldehyde ? 30 : 0) + (s.heated ? 30 : 0) + (s.mirror ? 40 : 0);
+    s.verdict = s.mirror ? '银镜反应成功，观察到光亮银镜' : '加热进行中，银镜尚未完全生成';
+  },
+  onReset: function (s) {
+    s.aldehyde = false; s.heated = false; s.mirror = false; s.temp = 25; s._tick = 0;
+    const f = document.querySelector('#sm-flame'); if (f) f.setAttribute('opacity', '0');
+    const m = document.querySelector('#mirror'); if (m) m.setAttribute('opacity', '0');
+    const merc = document.querySelector('#merc');
+    if (merc) { merc.setAttribute('y', '352'); merc.setAttribute('height', '58'); }
+    const tt = document.querySelector('#temp-text'); if (tt) tt.textContent = '25 ℃';
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

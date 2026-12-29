@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>氯气的制备与性质 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `氯气的制备与性质`,
+  eq: `MnO₂ + 4 HCl(浓) —Δ→ MnCl₂ + Cl₂ ↑ + 2 H₂O`,
+  brief: `浓盐酸与 MnO₂ 共热制氯气，观察颜色与漂白性`,
+  goals: ["掌握实验室制取氯气的原理", "观察氯气的颜色与漂白性", "建立有毒气体实验的安全意识"],
+  principle: ["加热条件下二氧化锰氧化浓盐酸：MnO₂ + 4 HCl(浓) —Δ→ MnCl₂ + Cl₂ ↑ + 2 H₂O。", "氯气呈黄绿色、有毒、密度比空气大；溶于水发生 Cl₂ + H₂O ⇌ HCl + HClO，次氯酸使湿润有色布条褪色。", "尾气必须用 NaOH 溶液吸收：Cl₂ + 2 NaOH → NaCl + NaClO + H₂O，全程在通风橱中进行。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { acid: false, heating: false, bleached: false, gasFull: false, _tick: 0 },
+  checklist: [
+    { key: 'acid', text: '向分液漏斗中加入浓盐酸' },
+    { key: 'heating', text: '点燃酒精灯加热圆底烧瓶' },
+    { key: 'gasFull', text: '集气瓶中收集到黄绿色氯气' },
+    { key: 'bleached', text: '湿润布条被氯气漂白' }
+  ],
+  checklistItems: [
+    { text: '加入浓盐酸', key: 'acid' },
+    { text: '加热烧瓶', key: 'heating' },
+    { text: '收集氯气', key: 'gasFull' },
+    { text: '布条褪色', key: 'bleached' }
+  ],
+  svg: `
+    <defs>
+      <linearGradient id="cl2-gas" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="rgba(190,215,110,.75)"/>
+        <stop offset="1" stop-color="rgba(160,195,80,.55)"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="470" width="800" height="70" fill="#d8dee6"/>
+    <rect x="0" y="470" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 铁架台 -->
+    <rect x="150" y="150" width="7" height="320" fill="#8a96a4"/>
+    <rect x="108" y="464" width="92" height="8" rx="3" fill="#6a7484"/>
+    <rect x="155" y="300" width="120" height="5" fill="#8a96a4"/>
+
+    <!-- 分液漏斗 -->
+    <g class="hit" data-object="acid">
+      <path d="M330 128 L430 128 L392 214 L368 214 Z" fill="rgba(210,225,190,.5)" stroke="#5a7090" stroke-width="2.5"/>
+      <path d="M342 143 L418 143 L394 203 L366 203 Z" fill="rgba(200,215,160,.65)"/>
+      <rect x="374" y="214" width="12" height="46" fill="rgba(200,215,160,.7)" stroke="#5a7090" stroke-width="2"/>
+      <circle cx="380" cy="244" r="7" fill="#5a7090"/>
+      <rect x="386" y="240" width="20" height="7" rx="3" fill="#5a7090" transform="rotate(-24 396 243)"/>
+      <text x="380" y="118" text-anchor="middle" font-size="11" fill="#627386">分液漏斗（浓盐酸）</text>
+    </g>
+
+    <!-- 圆底烧瓶 -->
+    <circle cx="330" cy="340" r="66" fill="rgba(210,230,240,.15)" stroke="#5a7090" stroke-width="2.5"/>
+    <path d="M315 290 L315 246 L345 246 L345 290" fill="rgba(210,230,240,.25)" stroke="#5a7090" stroke-width="2.5"/>
+    <path d="M272 365 Q330 350 388 365 Q398 392 330 400 Q262 392 272 365 Z" fill="rgba(200,220,150,.45)"/>
+    <rect x="351" y="240" width="34" height="10" rx="3" fill="#8a96a4"/>
+
+    <!-- 瓶内气泡 -->
+    <circle id="cbub1" cx="305" cy="380" r="4" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="cbub2" cx="330" cy="386" r="5" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="cbub3" cx="352" cy="380" r="3.5" fill="rgba(255,255,255,.9)" opacity="0"/>
+
+    <!-- 酒精灯 -->
+    <g class="hit" data-object="burner">
+      <g id="cl-flame" opacity="0">
+        <path d="M330 440 Q312 415 330 392 Q348 415 330 440 Z" fill="#ffb347"/>
+        <path d="M330 430 Q322 415 330 402 Q338 415 330 430 Z" fill="#fff3c4"/>
+      </g>
+      <rect x="310" y="440" width="40" height="12" rx="3" fill="#627386"/>
+      <rect x="302" y="452" width="56" height="16" rx="5" fill="#8a96a4" stroke="#606a78" stroke-width="1.5"/>
+      <text x="330" y="490" text-anchor="middle" font-size="10" fill="#627386">酒精灯</text>
+    </g>
+
+    <!-- 导气管 -->
+    <path d="M390 300 Q470 270 535 296 Q560 306 560 330" fill="none" stroke="#5a7090" stroke-width="3"/>
+
+    <!-- 集气瓶 -->
+    <g class="hit" data-object="cloth">
+      <rect x="545" y="330" width="120" height="130" rx="6" fill="rgba(215,230,240,.12)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect id="gas-fill" x="549" y="456" width="112" height="0" fill="url(#cl2-gas)"/>
+      <!-- 湿润布条 -->
+      <rect id="cloth" x="596" y="342" width="20" height="66" rx="4" fill="#e8a6bb" stroke="#c98da2" stroke-width="1.5"/>
+      <text x="605" y="476" text-anchor="middle" font-size="10" fill="#627386">湿润布条</text>
+    </g>
+
+    <!-- 尾气吸收 -->
+    <path d="M665 350 Q700 350 700 380" fill="none" stroke="#5a7090" stroke-width="2.5"/>
+    <rect x="676" y="380" width="52" height="60" rx="5" fill="rgba(200,225,245,.2)" stroke="#5a7090" stroke-width="2"/>
+    <rect x="679" y="404" width="46" height="33" fill="rgba(160,200,230,.55)"/>
+    <text x="702" y="462" text-anchor="middle" font-size="9" fill="#627386">NaOH 尾气</text>
+
+    <text x="400" y="520" text-anchor="middle" font-size="11" fill="#6a7484">氯气有毒，全程通风橱操作，尾气用 NaOH 吸收</text>
+  `,
+  actions: {
+    'acid': function (obj, c) {
+      if (c.state.acid) { c.toast('浓盐酸已经加入'); return; }
+      c.state.acid = true;
+      c.addLog('向分液漏斗中加入浓盐酸，缓慢滴入圆底烧瓶', 'ev');
+      c.toast('浓盐酸已加入', 1200, 'ok');
+    },
+    'burner': function (obj, c) {
+      if (!c.state.acid) { c.toast('先加入浓盐酸，再加热', 1800, 'danger'); return; }
+      if (c.state.heating) { c.toast('正在加热中'); return; }
+      c.state.heating = true;
+      c.$('#cl-flame').setAttribute('opacity', '1');
+      c.addLog('点燃酒精灯，加热 MnO₂ 与浓盐酸的混合物', 'ev');
+      c.startReaction();
+    },
+    'cloth': function (obj, c) {
+      if (!c.state.gasFull) { c.toast('集气瓶里还没有收集到足够的氯气'); return; }
+      if (c.state.bleached) { c.toast('布条已经褪色了'); return; }
+      c.state.bleached = true;
+      c.$('#cloth').setAttribute('fill', '#f2f4f6');
+      c.addLog('黄绿色氯气使湿润布条上的色素褪去 → 次氯酸的漂白性', 'ok');
+      c.toast('布条褪色', 1400, 'ok');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    for (let i = 1; i <= 3; i++) {
+      const b = c.$('#cbub' + i);
+      if (!b) continue;
+      b.setAttribute('cy', 390 - ((t * 8 + i * 14) % 55));
+      b.setAttribute('opacity', '.85');
+    }
+    if (t >= 8) {
+      const p = Math.min(1, (t - 8) / 32);
+      const h = 126 * p;
+      const g = c.$('#gas-fill');
+      g.setAttribute('height', h.toFixed(1));
+      g.setAttribute('y', (456 - h).toFixed(1));
+      if (p >= .85) s.gasFull = true;
+    }
+    if (t >= 52) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('烧瓶内产生黄绿色气体，集气瓶中已收集满氯气', 'ok');
+    c.addLog('氯气密度比空气大，可溶于水，有毒，尾气必须吸收', 'warn');
+  },
+  assess: function (s, c) {
+    s.score = (s.acid ? 30 : 0) + (s.heating ? 30 : 0) + (s.gasFull ? 20 : 0) + (s.bleached ? 20 : 0);
+    s.verdict = s.bleached ? '成功制取氯气并验证了漂白性' : '氯气已制取，但未验证漂白性';
+  },
+  onReset: function (s) {
+    s.acid = false; s.heating = false; s.bleached = false; s.gasFull = false; s._tick = 0;
+    const f = document.querySelector('#cl-flame'); if (f) f.setAttribute('opacity', '0');
+    const g = document.querySelector('#gas-fill'); if (g) { g.setAttribute('height', '0'); g.setAttribute('y', '456'); }
+    const cloth = document.querySelector('#cloth'); if (cloth) cloth.setAttribute('fill', '#e8a6bb');
+    for (let i = 1; i <= 3; i++) {
+      const b = document.querySelector('#cbub' + i); if (b) b.setAttribute('opacity', '0');
+    }
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

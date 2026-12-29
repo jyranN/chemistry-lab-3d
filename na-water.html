@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>钠与水反应 · 交互式实验</title>
+<script src="engine.js" defer></script>
+<style>
+  #flame path { transform-origin: center bottom; }
+  @keyframes naFlick { from { transform: scaleY(.88) scaleX(.96); } to { transform: scaleY(1.08) scaleX(1.03); } }
+  .na-drop { animation: naDrop .7s ease-out forwards; }
+  @keyframes naDrop {
+    from { transform: translate(0, 0); opacity: 1; }
+    to { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const q = (s) => document.querySelector(s);
+
+const EXP_CONFIG = {
+  title: `钠与水反应`,
+  eq: `2 Na + 2 H₂O → 2 NaOH + H₂ ↑`,
+  brief: `金属钠与水剧烈反应，熔成小球、游动并放出氢气`,
+  goals: [
+    "观察钠块在水中的反应现象：熔化、游动、嘶嘶声",
+    "理解反应放热与局部温度飙升的关系",
+    "掌握安全操作规范：护目镜、煤油吸干、质量控制",
+    "检验产物性质：氢气点燃爆鸣、酚酞变红"
+  ],
+  principle: [
+    "钠是活泼碱金属，与水剧烈反应：2 Na + 2 H₂O → 2 NaOH + H₂ ↑。",
+    "反应放热使钠熔成小球，浮在水面游动并发出嘶嘶声；生成的 H₂ 可被点燃，溶液呈碱性（酚酞变红）。",
+    "钠块必须吸干煤油并控制为绿豆大小（≤ 0.15 g）；反应时应用表面皿遮挡飞溅，并佩戴护目镜。"
+  ],
+  phases: ["准备中", "反应进行中", "反应完成"],
+  initState: function () {
+    return {
+      goggles: false, taken: false, dried: false, cut: false,
+      put: false, covered: false, splashed: false,
+      temp: 25, _tick: 0, phase: 'setup', verdict: '', score: 100
+    };
+  },
+  checklist: [
+    { key: 'goggles', text: '佩戴护目镜' },
+    { key: 'taken', text: '用镊子从煤油瓶中取出一小块钠' },
+    { key: 'dried', text: '用滤纸吸干钠表面的煤油' },
+    { key: 'cut', text: '用小刀切取绿豆大小的钠块（≤ 0.15 g）' },
+    { key: 'put', text: '将钠块投入盛水的烧杯' },
+    { key: 'covered', text: '迅速用表面皿盖住烧杯口，挡住飞溅' }
+  ],
+  checklistItems: [
+    { text: '佩戴护目镜', key: 'goggles', weight: 1 },
+    { text: '取用钠块', key: 'taken', weight: 1 },
+    { text: '吸干煤油', key: 'dried', weight: 1 },
+    { text: '切至绿豆大小', key: 'cut', weight: 1 },
+    { text: '投入水中', key: 'put', weight: 1 },
+    { text: '盖表面皿防护', key: 'covered', weight: 1 }
+  ],
+  tutorial: [
+    { tip: '先戴上护目镜，保护眼睛', target: 'goggles', action: 'goggles' },
+    { tip: '用镊子从煤油瓶中取出一小块钠', target: 'bottle', action: 'bottle' },
+    { tip: '用滤纸吸干钠表面的煤油', target: 'filter', action: 'filter' },
+    { tip: '用小刀切取绿豆大小的钠块（≤ 0.15 g）', target: 'knife', action: 'knife' },
+    { tip: '将钠块投入盛水的烧杯中', target: 'beaker', action: 'beaker' },
+    { tip: '反应剧烈，迅速用表面皿盖住烧杯口', target: 'cover', action: 'cover' }
+  ],
+  svg: `
+    <defs>
+      <linearGradient id="na-water-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8fbcf0"/><stop offset="1" stop-color="#4a90c2"/>
+      </linearGradient>
+      <radialGradient id="na-grad" cx=".35" cy=".3" r=".8">
+        <stop offset="0" stop-color="#f6f8fb"/><stop offset=".6" stop-color="#cdd6e2"/><stop offset="1" stop-color="#9eaaba"/>
+      </radialGradient>
+    </defs>
+
+    <!-- 温度读数 -->
+    <g pointer-events="none">
+      <rect x="606" y="146" width="150" height="38" rx="10" fill="rgba(255,255,255,.78)" stroke="#c6d6ea" stroke-width="1.5"/>
+      <text x="622" y="171" font-size="13" fill="#23405f">温度 <tspan id="temp-text" font-weight="700">25 °C</tspan></text>
+    </g>
+
+    <!-- 护目镜 -->
+    <g id="goggles" class="hit" data-object="goggles">
+      <ellipse cx="112" cy="404" rx="36" ry="18" fill="rgba(200,225,250,.4)" stroke="#5a7090" stroke-width="2.5"/>
+      <ellipse cx="88" cy="408" rx="20" ry="14" fill="rgba(160,205,245,.55)" stroke="#3d6a9e" stroke-width="2.5"/>
+      <ellipse cx="136" cy="408" rx="20" ry="14" fill="rgba(160,205,245,.55)" stroke="#3d6a9e" stroke-width="2.5"/>
+      <path d="M108 404 Q112 400 116 404" stroke="#3d6a9e" stroke-width="2.5" fill="none"/>
+      <text x="112" y="468" text-anchor="middle" font-size="11" fill="#627386">护目镜（点击佩戴）</text>
+    </g>
+
+    <!-- 钠瓶（煤油封存） -->
+    <g id="bottle" class="hit" data-object="bottle">
+      <rect x="196" y="262" width="58" height="166" rx="8" fill="rgba(220,235,250,.5)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect x="204" y="244" width="42" height="20" rx="4" fill="#8a98aa" stroke="#5a7090" stroke-width="2"/>
+      <rect x="203" y="324" width="44" height="52" rx="3" fill="#fff8e6" stroke="#d9c9a3" stroke-width="1.2"/>
+      <text x="225" y="346" text-anchor="middle" font-size="14" font-weight="700" fill="#3c4c68">Na</text>
+      <text x="225" y="363" text-anchor="middle" font-size="9" fill="#7a8aa5">煤油封存</text>
+      <rect x="204" y="386" width="42" height="36" fill="#c9d7e8" opacity=".75"/>
+    </g>
+
+    <!-- 表面皿 + 钠块 -->
+    <ellipse cx="336" cy="412" rx="56" ry="11" fill="rgba(255,255,255,.55)" stroke="#8fa6c8" stroke-width="2"/>
+    <circle id="na-block" cx="336" cy="403" r="11" fill="url(#na-grad)" stroke="#8a98aa" stroke-width="1.5" opacity="0"/>
+    <text x="336" y="452" text-anchor="middle" font-size="11" fill="#627386">表面皿</text>
+
+    <!-- 滤纸 -->
+    <g id="filter" class="hit" data-object="filter" transform="translate(270,470) rotate(-7)">
+      <rect x="-26" y="-15" width="52" height="30" rx="2" fill="#fbf7ee" stroke="#c9bda4" stroke-width="1.5"/>
+      <text x="0" y="4" text-anchor="middle" font-size="9" fill="#9a8f78">滤纸</text>
+    </g>
+
+    <!-- 烧杯 -->
+    <g id="beaker" class="hit" data-object="beaker">
+      <rect x="420" y="228" width="190" height="196" fill="#ffffff" fill-opacity="0"/>
+      <rect x="420" y="228" width="190" height="196" rx="6" fill="none" stroke="#5a7090" stroke-width="2.5"/>
+      <rect id="water" x="428" y="300" width="174" height="116" fill="url(#na-water-grad)"/>
+      <path d="M428 300 Q515 292 602 300" stroke="rgba(255,255,255,.65)" stroke-width="2" fill="none"/>
+
+      <!-- 反应中的火焰 -->
+      <g id="flame" opacity="0" pointer-events="none">
+        <path d="M496 298 Q488 280 500 260 Q505 278 514 270 Q518 286 512 298 Z" fill="#ffb23e" opacity=".9"/>
+        <path d="M520 298 Q518 282 528 268 Q531 282 540 278 Q542 291 534 298 Z" fill="#ff8a2c" opacity=".85"/>
+      </g>
+
+      <!-- 水中的钠球 + 气泡 + 飞溅 -->
+      <circle id="na-in-water" cx="500" cy="388" r="0" fill="url(#na-grad)" stroke="#8a98aa" stroke-width="1.2" opacity="0"/>
+      <g id="bubbles" pointer-events="none"></g>
+      <g id="splash" pointer-events="none"></g>
+    </g>
+
+    <!-- 小刀 -->
+    <g id="knife" class="hit" data-object="knife" transform="translate(668,452) rotate(-4)">
+      <path d="M-6 -8 L64 -15 L68 -6 L-4 2 Z" fill="#cfd8e4" stroke="#7b8aa0" stroke-width="1.5"/>
+      <rect x="-42" y="-11" width="38" height="16" rx="4" fill="#3c4a5e"/>
+      <text x="10" y="26" text-anchor="middle" font-size="11" fill="#627386">小刀</text>
+    </g>
+
+    <!-- 表面皿（防护用，初始在右侧） -->
+    <g id="cover" class="hit" data-object="cover" transform="translate(712,408)">
+      <ellipse cx="0" cy="0" rx="54" ry="11" fill="rgba(255,255,255,.6)" stroke="#8fa6c8" stroke-width="2"/>
+    </g>
+    <text id="cover-label" x="712" y="382" text-anchor="middle" font-size="11" fill="#627386">表面皿（防护）</text>
+    <text x="515" y="494" text-anchor="middle" font-size="11" fill="#627386">500 mL 烧杯 · 蒸馏水</text>
+  `,
+  actions: {
+    'goggles': function (obj, c) {
+      if (c.state.goggles) { c.toast('护目镜已佩戴'); return; }
+      c.state.goggles = true;
+      c.$('#goggles').style.filter = 'drop-shadow(0 0 6px rgba(61,154,107,.6))';
+      c.addLog('佩戴护目镜，保护眼睛', 'ok');
+      c.toast('护目镜已佩戴', 1400, 'ok');
+    },
+    'bottle': function (obj, c) {
+      if (!c.state.goggles) { c.toast('先佩戴护目镜再取钠', 1800, 'danger'); return; }
+      if (c.state.taken) { c.toast('已经取好钠块了'); return; }
+      c.state.taken = true;
+      const na = c.$('#na-block');
+      na.setAttribute('opacity', '1');
+      c.addLog('用镊子从煤油瓶中取出一小块钠，放在表面皿上', 'ev');
+      c.toast('已取出钠块', 1400, 'ok');
+    },
+    'filter': function (obj, c) {
+      if (!c.state.taken) { c.toast('先用镊子取出钠块'); return; }
+      if (c.state.dried) { c.toast('煤油已吸干'); return; }
+      c.state.dried = true;
+      c.addLog('用滤纸吸干钠表面的煤油', 'ev');
+      c.toast('煤油已吸干，避免燃烧冒黑烟', 1600, 'ok');
+    },
+    'knife': function (obj, c) {
+      if (!c.state.dried) { c.toast('先用滤纸吸干煤油再切取', 1800, 'danger'); return; }
+      if (c.state.cut) { c.toast('已是绿豆大小'); return; }
+      c.state.cut = true;
+      c.$('#na-block').setAttribute('r', '6');
+      c.addLog('用小刀切取绿豆大小钠块（约 0.10 g ≤ 0.15 g）', 'ev');
+      c.toast('已切成绿豆大小', 1400, 'ok');
+    },
+    'beaker': function (obj, c) {
+      if (!c.state.cut) { c.toast('先切取绿豆大小的钠块', 1800, 'danger'); return; }
+      if (c.state.put) { c.toast('钠块已投入水中'); return; }
+      c.state.put = true;
+      c.$('#na-block').setAttribute('opacity', '0');
+      const ball = c.$('#na-in-water');
+      ball.setAttribute('opacity', '1');
+      ball.setAttribute('r', '10');
+      c.addLog('将绿豆大小的钠块投入盛水的烧杯', 'ev');
+      c.toast('钠块投入水中，反应开始！', 1500, 'ok');
+      c.startReaction();
+    },
+    'cover': function (obj, c) {
+      if (!c.state.put) { c.toast('先把钠块投入水中', 1600); return; }
+      if (c.state.covered) { c.toast('表面皿已盖好'); return; }
+      c.state.covered = true;
+      c.$('#cover').setAttribute('transform', 'translate(515,226) scale(1.55,1.35)');
+      const cl = c.$('#cover-label'); if (cl) cl.setAttribute('opacity', '0');
+      c.addLog('迅速用表面皿盖住烧杯口，挡住飞溅', 'ok');
+      c.toast('表面皿已盖好，飞溅被挡住', 1600, 'ok');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    /* 温度上升：25 → 85 °C */
+    s.temp = Math.min(86, Math.round(25 + t * 1.1));
+    const tmp = c.$('#temp-text');
+    if (tmp) tmp.textContent = s.temp + ' °C';
+
+    /* 火焰 */
+    const flame = c.$('#flame');
+    if (flame) flame.setAttribute('opacity', t < 52 ? String(Math.min(1, Math.max(0, (t - 2) / 6))) : '0.35');
+
+    /* 钠熔成小球游动并逐渐消耗 */
+    const remain = Math.max(0, 1 - t / 58);
+    const ball = c.$('#na-in-water');
+    if (ball) {
+      ball.setAttribute('r', (10 * remain + 1.5).toFixed(1));
+      ball.setAttribute('cx', (500 + Math.sin(t * 0.75) * 36).toFixed(1));
+      ball.setAttribute('cy', (386 - Math.abs(Math.sin(t * 1.25)) * 10).toFixed(1));
+    }
+
+    /* 气泡 */
+    if (Math.random() < 0.8) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const b = document.createElementNS(ns, 'circle');
+      b.setAttribute('cx', (444 + Math.random() * 142).toFixed(1));
+      b.setAttribute('cy', '404');
+      b.setAttribute('r', (1.8 + Math.random() * 2.6).toFixed(1));
+      b.setAttribute('fill', 'rgba(235,245,255,.75)');
+      b.style.transition = 'transform 1.1s linear, opacity 1.1s linear';
+      c.$('#bubbles').appendChild(b);
+      requestAnimationFrame(() => { b.style.transform = 'translateY(-92px)'; b.style.opacity = '0'; });
+      setTimeout(() => b.remove(), 1200);
+    }
+
+    /* 未及时盖表面皿 → 碱液飞溅（安全违规） */
+    if (t === 26 && !s.covered && !s.splashed) {
+      s.splashed = true;
+      c.shake();
+      c.addLog('未及时盖上表面皿，碱液飞溅出来！', 'danger');
+      c.toast('危险：碱液飞溅！', 2000, 'danger');
+      const ns = 'http://www.w3.org/2000/svg';
+      const sp = c.$('#splash');
+      for (let i = 0; i < 10; i++) {
+        const d = document.createElementNS(ns, 'circle');
+        d.setAttribute('cx', '515');
+        d.setAttribute('cy', '300');
+        d.setAttribute('r', (2 + Math.random() * 2.5).toFixed(1));
+        d.setAttribute('fill', 'rgba(120,175,235,.85)');
+        d.setAttribute('class', 'na-drop');
+        d.style.setProperty('--dx', ((Math.random() - 0.5) * 170).toFixed(0) + 'px');
+        d.style.setProperty('--dy', (-30 - Math.random() * 80).toFixed(0) + 'px');
+        sp.appendChild(d);
+      }
+      setTimeout(() => { sp.innerHTML = ''; }, 900);
+    }
+
+    if (t >= 64) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('钠熔成小球在水面游动，发出嘶嘶声，溶液呈碱性（滴入酚酞变红）', 'ok');
+    c.addLog('化学反应方程式：2 Na + 2 H₂O → 2 NaOH + H₂ ↑', 'ev');
+    const tmp = c.$('#temp-text');
+    if (tmp) tmp.textContent = '85 °C';
+    const flame = c.$('#flame');
+    if (flame) flame.setAttribute('opacity', '0');
+    const ball = c.$('#na-in-water');
+    if (ball) ball.setAttribute('opacity', '0');
+  },
+  assess: function (s) {
+    if (s.splashed) {
+      s.score = 0;
+      s.verdict = '安全违规 · 实验失败：未及时盖表面皿，碱液飞溅';
+    } else {
+      s.score = 100;
+      s.verdict = '实验成功：操作规范，顺利观察到钠与水的反应';
+    }
+  },
+  onReset: function () {
+    const na = q('#na-block');
+    if (na) { na.setAttribute('opacity', '0'); na.setAttribute('r', '11'); }
+    const ball = q('#na-in-water');
+    if (ball) { ball.setAttribute('opacity', '0'); ball.setAttribute('r', '0'); }
+    const cover = q('#cover');
+    if (cover) cover.setAttribute('transform', 'translate(712,408)');
+    const cl = q('#cover-label'); if (cl) cl.setAttribute('opacity', '1');
+    const flame = q('#flame');
+    if (flame) flame.setAttribute('opacity', '0');
+    const tmp = q('#temp-text');
+    if (tmp) tmp.textContent = '25 °C';
+    const bubbles = q('#bubbles');
+    if (bubbles) bubbles.innerHTML = '';
+    const splash = q('#splash');
+    if (splash) splash.innerHTML = '';
+    const goggles = q('#goggles');
+    if (goggles) goggles.style.filter = '';
+  },
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

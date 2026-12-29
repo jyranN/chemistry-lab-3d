@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铁与硫酸铜反应 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `铁与硫酸铜反应`,
+  eq: `Fe + CuSO₄ → FeSO₄ + Cu`,
+  brief: `打磨后的铁丝浸入硫酸铜溶液，析出红色的铜`,
+  goals: ["观察置换反应的现象", "理解金属活动性顺序的应用", "学会打磨除氧化膜的规范操作"],
+  principle: ["铁的金属活动性强于铜，能从盐溶液中把铜置换出来：Fe + CuSO₄ → FeSO₄ + Cu。", "现象：铁丝表面覆盖红色铜，溶液由蓝色（Cu²⁺）逐渐变为浅绿色（Fe²⁺）。", "打磨是为了除去铁丝表面的氧化膜，使铁与溶液充分接触、反应顺利发生。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { polished: false, inserted: false, copper: false, faded: false, _tick: 0 },
+  checklist: [
+    { key: 'polished', text: '用砂纸打磨铁丝，除去表面氧化膜' },
+    { key: 'inserted', text: '把铁丝浸入硫酸铜溶液中' },
+    { key: 'copper', text: '观察到铁丝表面析出红色铜' },
+    { key: 'faded', text: '观察到蓝色溶液逐渐变浅' }
+  ],
+  checklistItems: [
+    { text: '打磨铁丝', key: 'polished' },
+    { text: '浸入溶液', key: 'inserted' },
+    { text: '析出铜', key: 'copper' },
+    { text: '溶液变色', key: 'faded' }
+  ],
+  svg: `
+    <rect x="0" y="450" width="800" height="90" fill="#d8dee6"/>
+    <rect x="0" y="450" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 烧杯与硫酸铜溶液 -->
+    <g class="hit" data-object="cuso4">
+      <rect x="300" y="280" width="230" height="150" rx="8" fill="rgba(215,232,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect id="cuso4" x="304" y="312" width="222" height="114" fill="rgba(70,125,205,.6)"/>
+      <text x="415" y="442" text-anchor="middle" font-size="10" fill="#627386">CuSO₄ 溶液</text>
+    </g>
+
+    <!-- 铁丝 -->
+    <g class="hit" data-object="wire">
+      <line id="fe-wire" x1="342" y1="228" x2="452" y2="404" stroke="#9aa6b4" stroke-width="9" stroke-linecap="round"/>
+      <line id="cu-coat" x1="342" y1="228" x2="452" y2="404" stroke="#c9803e" stroke-width="10" stroke-linecap="round" opacity="0"/>
+      <circle cx="342" cy="226" r="10" fill="#9aa6b4" stroke="#7a8694" stroke-width="1.5"/>
+      <text x="330" y="212" text-anchor="middle" font-size="10" fill="#627386">铁丝</text>
+    </g>
+
+    <!-- 砂纸 -->
+    <g class="hit" data-object="sandpaper">
+      <rect x="108" y="368" width="112" height="34" rx="6" fill="#c9a878" stroke="#a8834e" stroke-width="2"/>
+      <line x1="120" y1="376" x2="208" y2="376" stroke="#a8834e" stroke-width="1.5" opacity=".5"/>
+      <line x1="120" y1="384" x2="208" y2="384" stroke="#a8834e" stroke-width="1.5" opacity=".5"/>
+      <line x1="120" y1="392" x2="208" y2="392" stroke="#a8834e" stroke-width="1.5" opacity=".5"/>
+      <text x="164" y="420" text-anchor="middle" font-size="10" fill="#627386">砂纸</text>
+    </g>
+
+    <!-- 铜析出小颗粒 -->
+    <g id="cu-dots" opacity="0">
+      <circle cx="380" cy="320" r="3" fill="#b4642a"/>
+      <circle cx="398" cy="344" r="2.5" fill="#c9803e"/>
+      <circle cx="416" cy="366" r="3" fill="#b4642a"/>
+      <circle cx="430" cy="386" r="2.5" fill="#c9803e"/>
+    </g>
+
+    <text x="400" y="500" text-anchor="middle" font-size="11" fill="#6a7484">铁的活动性比铜强，把铜从硫酸铜溶液中置换出来</text>
+  `,
+  actions: {
+    'sandpaper': function (obj, c) {
+      if (c.state.polished) { c.toast('铁丝已经打磨光亮'); return; }
+      c.state.polished = true;
+      c.$('#fe-wire').setAttribute('stroke', '#c7d3e0');
+      c.addLog('用砂纸打磨铁丝表面，除去暗灰色的氧化膜', 'ev');
+      c.toast('铁丝已打磨光亮', 1200, 'ok');
+    },
+    'wire': function (obj, c) {
+      if (!c.state.polished) { c.toast('先用砂纸打磨铁丝，除去氧化膜', 1800, 'danger'); return; }
+      if (c.state.inserted) { c.toast('铁丝已经浸入溶液'); return; }
+      c.state.inserted = true;
+      c.addLog('把光亮的铁丝浸入蓝色硫酸铜溶液中', 'ev');
+      c.startReaction();
+    },
+    'cuso4': function (obj, c) {
+      c.toast('硫酸铜溶液呈蓝色，Cu²⁺ 在水中显蓝色');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 45);
+    c.$('#cu-coat').setAttribute('opacity', p.toFixed(2));
+    c.$('#cu-dots').setAttribute('opacity', p > .3 ? ((p - .3) / .7).toFixed(2) : '0');
+    if (p > .5) {
+      c.$('#cuso4').setAttribute('fill', 'rgba(120,190,160,.55)');
+    }
+    if (p >= .6) s.copper = true;
+    if (p >= .95) s.faded = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('铁丝表面覆盖一层红色的铜，溶液由蓝色变为浅绿色', 'ok');
+    c.addLog('Fe + CuSO₄ → FeSO₄ + Cu，属于置换反应', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.polished ? 25 : 0) + (s.inserted ? 25 : 0) + (s.copper ? 25 : 0) + (s.faded ? 25 : 0);
+    s.verdict = s.copper ? '成功观察到铜析出与溶液变色' : '置换反应现象尚不明显';
+  },
+  onReset: function (s) {
+    s.polished = false; s.inserted = false; s.copper = false; s.faded = false; s._tick = 0;
+    const w = document.querySelector('#fe-wire'); if (w) w.setAttribute('stroke', '#9aa6b4');
+    const coat = document.querySelector('#cu-coat'); if (coat) coat.setAttribute('opacity', '0');
+    const dots = document.querySelector('#cu-dots'); if (dots) dots.setAttribute('opacity', '0');
+    const sol = document.querySelector('#cuso4'); if (sol) sol.setAttribute('fill', 'rgba(70,125,205,.6)');
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

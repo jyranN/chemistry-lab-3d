@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>煤的干馏 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `煤的干馏`,
+  eq: `煤 —高温隔绝空气→ 焦炭 + 煤焦油 + 粗氨水 + 焦炉气`,
+  brief: `隔绝空气加强热，观察煤焦油等产物`,
+  goals: ["了解煤干馏的产物与条件", "理解干馏（化学变化）与蒸馏（物理变化）的区别", "认识煤的综合利用价值"],
+  principle: ["干馏：隔绝空气加强热，煤发生复杂的分解反应，生成焦炭、煤焦油、粗氨水和焦炉气。", "煤焦油是棕褐色黏稠液体，经冷凝收集在 U 型管中；焦炉气主要含 H₂、CH₄ 等，可作燃料。", "干馏过程中生成了新物质，属于化学变化；蒸馏只是分离混合物，属于物理变化。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { heating: false, coke: false, tar: false, _tick: 0 },
+  checklist: [
+    { key: 'heating', text: '点燃酒精灯，强热硬质试管中的煤' },
+    { key: 'coke', text: '试管内煤变成黑色的焦炭' },
+    { key: 'tar', text: 'U 型管中收集到棕褐色煤焦油' }
+  ],
+  checklistItems: [
+    { text: '加热煤样', key: 'heating' },
+    { text: '生成焦炭', key: 'coke' },
+    { text: '收集煤焦油', key: 'tar' }
+  ],
+  svg: `
+    <rect x="0" y="470" width="800" height="70" fill="#d8dee6"/>
+    <rect x="0" y="470" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 硬质试管 -->
+    <g class="hit" data-object="tube">
+      <g transform="rotate(-7 380 300)">
+        <rect x="245" y="270" width="270" height="58" rx="29" fill="rgba(220,232,242,.22)" stroke="#5a7090" stroke-width="2.5"/>
+        <ellipse id="coal" cx="300" cy="299" rx="32" ry="15" fill="#4a4a4a"/>
+        <ellipse id="coal-glow" cx="300" cy="299" rx="32" ry="15" fill="#8a3a20" opacity="0"/>
+        <text x="300" y="258" text-anchor="middle" font-size="10" fill="#627386">煤</text>
+      </g>
+      <rect x="497" y="283" width="16" height="34" rx="4" fill="#8a96a4" transform="rotate(-7 505 300)"/>
+    </g>
+
+    <!-- 铁架台 -->
+    <rect x="590" y="170" width="7" height="300" fill="#8a96a4"/>
+    <rect x="548" y="464" width="92" height="8" rx="3" fill="#6a7484"/>
+    <rect x="380" y="246" width="215" height="5" fill="#8a96a4"/>
+
+    <!-- 导管到 U 型管 -->
+    <path d="M512 300 Q545 306 560 318 L560 326" fill="none" stroke="#5a7090" stroke-width="3"/>
+
+    <!-- U 型管 -->
+    <g class="hit" data-object="utube">
+      <path d="M560 322 L560 402 Q560 430 590 430 L646 430 Q676 430 676 402 L676 322"
+            fill="none" stroke="#5a7090" stroke-width="16" stroke-linecap="round"/>
+      <path d="M560 322 L560 402 Q560 430 590 430 L646 430 Q676 430 676 402 L676 322"
+            fill="none" stroke="rgba(225,238,248,.4)" stroke-width="9"/>
+      <ellipse id="tar" cx="618" cy="424" rx="24" ry="5" fill="#5e3218" opacity="0"/>
+      <text x="618" y="462" text-anchor="middle" font-size="10" fill="#627386">U 型管 · 煤焦油</text>
+    </g>
+
+    <!-- 气体导管到集气瓶 -->
+    <path d="M676 330 Q700 326 700 350" fill="none" stroke="#5a7090" stroke-width="2.5"/>
+    <g>
+      <rect x="668" y="350" width="64" height="72" rx="5" fill="rgba(215,230,240,.12)" stroke="#5a7090" stroke-width="2"/>
+      <circle id="py-bub1" cx="690" cy="400" r="3" fill="rgba(255,255,255,.9)" opacity="0"/>
+      <circle id="py-bub2" cx="706" cy="408" r="2.5" fill="rgba(255,255,255,.9)" opacity="0"/>
+      <text x="700" y="440" text-anchor="middle" font-size="9" fill="#627386">焦炉气</text>
+    </g>
+
+    <!-- 酒精灯 -->
+    <g class="hit" data-object="burner">
+      <g id="py-flame" opacity="0">
+        <path d="M300 440 Q282 412 300 386 Q318 412 300 440 Z" fill="#ffb347"/>
+        <path d="M300 430 Q292 413 300 399 Q308 413 300 430 Z" fill="#fff3c4"/>
+      </g>
+      <rect x="282" y="440" width="36" height="12" rx="3" fill="#627386"/>
+      <rect x="274" y="452" width="52" height="16" rx="5" fill="#8a96a4" stroke="#606a78" stroke-width="1.5"/>
+      <text x="300" y="490" text-anchor="middle" font-size="10" fill="#627386">酒精灯</text>
+    </g>
+
+    <text x="300" y="180" text-anchor="middle" font-size="11" fill="#6a7484">硬质试管口略向下倾斜，防止冷凝水倒流</text>
+  `,
+  actions: {
+    'burner': function (obj, c) {
+      if (c.state.heating) { c.toast('正在强热中，请观察现象'); return; }
+      c.state.heating = true;
+      c.$('#py-flame').setAttribute('opacity', '1');
+      c.addLog('点燃酒精灯，隔绝空气强热硬质试管中的煤', 'ev');
+      c.startReaction();
+    },
+    'tube': function (obj, c) {
+      if (c.state.heating) { c.toast('试管内煤正在受热分解'); }
+      else { c.toast('硬质试管中装有煤样，需隔绝空气加热'); }
+    },
+    'utube': function (obj, c) {
+      if (c.state.tar) { c.addLog('U 型管底部沉积棕褐色黏稠液体 → 煤焦油', 'ok'); }
+      else { c.toast('U 型管用来冷凝并收集煤焦油'); }
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 45);
+    c.$('#coal').setAttribute('fill', t < 20 ? '#4a4a4a' : '#1f1f1f');
+    c.$('#coal-glow').setAttribute('opacity', (Math.sin(t * .8) * .25 + .3).toFixed(2));
+    c.$('#tar').setAttribute('opacity', p.toFixed(2));
+    c.$('#tar').setAttribute('rx', (10 + p * 26).toFixed(1));
+    c.$('#py-bub1').setAttribute('opacity', t > 10 ? '.8' : '0');
+    c.$('#py-bub2').setAttribute('opacity', t > 10 ? '.8' : '0');
+    c.$('#py-bub1').setAttribute('cy', 420 - ((t * 6) % 55));
+    c.$('#py-bub2').setAttribute('cy', 426 - ((t * 5 + 12) % 50));
+    if (t >= 25) s.coke = true;
+    if (t >= 35) s.tar = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('试管内留下黑色焦炭，U 型管收集到煤焦油', 'ok');
+    c.addLog('干馏是化学变化，与蒸馏的物理分离有本质区别', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.heating ? 40 : 0) + (s.coke ? 30 : 0) + (s.tar ? 30 : 0);
+    s.verdict = s.tar ? '成功观察煤的干馏产物' : '加热进行中，产物尚未完全收集';
+  },
+  onReset: function (s) {
+    s.heating = false; s.coke = false; s.tar = false; s._tick = 0;
+    const f = document.querySelector('#py-flame'); if (f) f.setAttribute('opacity', '0');
+    const coal = document.querySelector('#coal'); if (coal) coal.setAttribute('fill', '#4a4a4a');
+    const glow = document.querySelector('#coal-glow'); if (glow) glow.setAttribute('opacity', '0');
+    const tar = document.querySelector('#tar'); if (tar) { tar.setAttribute('opacity', '0'); tar.setAttribute('rx', '10'); }
+    ['#py-bub1', '#py-bub2'].forEach(sel => {
+      const el = document.querySelector(sel); if (el) el.setAttribute('opacity', '0');
+    });
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

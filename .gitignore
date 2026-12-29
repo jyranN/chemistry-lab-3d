@@ -1,0 +1,17 @@
+.DS_Store
+.trae-html-share-packages/
+.screenshots/
+submission/
+node_modules/
+
+# Legacy prototype files (not part of the current app)
+index.html
+lab-redesign-sketch.html
+src/
+data/
+schema/
+tests/
+package.json
+
+# local helper script
+一键上传到GitHub.command

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>熵增演示 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `熵增演示`,
+  eq: `ΔG = ΔH − TΔS`,
+  brief: `硝酸铵溶解吸热降温，品红自发扩散，感受熵增方向`,
+  goals: ["直观感受自发过程的方向性", "理解熵与混乱度的关系", "初步掌握 ΔG 判据"],
+  principle: ["硝酸铵溶解强烈吸热（ΔH > 0），温度可降到 8 ℃ 左右，却能自发进行，说明还有其他因素在推动。", "推动因素是熵增：溶质溶解、品红扩散都使体系混乱度增大（ΔS > 0），且自发扩散不可逆。", "综合判据：ΔG = ΔH − TΔS < 0 时过程自发；熵增与能量最低共同决定反应方向。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { salt: false, dye: false, cold: false, spread: false, temp: 25, _tick: 0 },
+  checklist: [
+    { key: 'salt', text: '把硝酸铵加入水中，感受温度下降' },
+    { key: 'cold', text: '观察到溶液温度明显降低' },
+    { key: 'dye', text: '滴入品红，观察其自发扩散' }
+  ],
+  checklistItems: [
+    { text: '硝酸铵溶解', key: 'salt' },
+    { text: '温度下降', key: 'cold' },
+    { text: '品红扩散', key: 'dye' }
+  ],
+  svg: `
+    <rect x="0" y="450" width="800" height="90" fill="#d8dee6"/>
+    <rect x="0" y="450" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 左：硝酸铵溶解 -->
+    <rect x="190" y="280" width="150" height="150" rx="8" fill="rgba(215,232,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect x="194" y="330" width="142" height="96" fill="rgba(165,205,235,.5)"/>
+    <g id="en-salt" opacity="0">
+      <circle cx="220" cy="410" r="3" fill="#f2f4f6"/>
+      <circle cx="250" cy="418" r="2.5" fill="#f2f4f6"/>
+      <circle cx="280" cy="408" r="3" fill="#f2f4f6"/>
+      <circle cx="308" cy="416" r="2.5" fill="#f2f4f6"/>
+    </g>
+    <text x="265" y="452" text-anchor="middle" font-size="10" fill="#627386">硝酸铵溶液</text>
+
+    <!-- 温度计 -->
+    <g class="hit" data-object="thermo">
+      <rect x="352" y="250" width="8" height="180" rx="4" fill="#fbfdff" stroke="#8a96a4" stroke-width="1.5"/>
+      <circle cx="356" cy="424" r="7" fill="#4a90e2"/>
+      <rect id="en-merc" x="354" y="340" width="4" height="80" fill="#4a90e2"/>
+      <text id="en-temp" x="370" y="272" font-size="12" fill="#2a4060">25 ℃</text>
+    </g>
+
+    <!-- 硝酸铵固体 -->
+    <g class="hit" data-object="salt">
+      <ellipse cx="120" cy="392" rx="50" ry="14" fill="#e8edf3" stroke="#b8c4d2" stroke-width="2"/>
+      <path d="M84 388 Q120 366 156 388 Q120 398 84 388 Z" fill="#fbfdff" stroke="#d5dde6" stroke-width="1.5"/>
+      <text x="120" y="424" text-anchor="middle" font-size="10" fill="#627386">硝酸铵</text>
+    </g>
+
+    <!-- 右：品红扩散 -->
+    <rect x="500" y="280" width="150" height="150" rx="8" fill="rgba(215,232,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect x="504" y="330" width="142" height="96" fill="rgba(200,225,240,.55)"/>
+    <ellipse id="dye" cx="575" cy="410" rx="10" ry="6" fill="rgba(214,60,90,.85)" opacity="0"/>
+    <text x="575" y="452" text-anchor="middle" font-size="10" fill="#627386">品红溶液</text>
+
+    <!-- 品红滴管 -->
+    <g class="hit" data-object="dye">
+      <rect x="686" y="270" width="10" height="70" rx="4" fill="rgba(220,235,245,.5)" stroke="#5a7090" stroke-width="1.5"/>
+      <circle cx="691" cy="282" r="12" fill="rgba(214,60,90,.75)" stroke="#a8405a" stroke-width="1.5"/>
+      <path d="M686 340 L696 340 L693 360 L689 360 Z" fill="#8a96a4"/>
+      <text x="691" y="380" text-anchor="middle" font-size="10" fill="#627386">品红</text>
+    </g>
+
+    <text x="400" y="500" text-anchor="middle" font-size="11" fill="#6a7484">自发过程总是朝着混乱度（熵）增大的方向进行</text>
+  `,
+  actions: {
+    'salt': function (obj, c) {
+      if (c.state.salt) { c.toast('硝酸铵已经加入'); return; }
+      c.state.salt = true;
+      c.$('#en-salt').setAttribute('opacity', '1');
+      c.addLog('把硝酸铵加入水中，搅拌溶解，烧杯外壁变凉', 'ev');
+      c.toast('溶解吸热，温度下降', 1400, 'ok');
+      c.startReaction();
+    },
+    'dye': function (obj, c) {
+      if (!c.state.salt) { c.toast('先进行硝酸铵溶解实验', 1600, 'danger'); return; }
+      if (c.state.dye) { c.toast('品红已经滴入'); return; }
+      c.state.dye = true;
+      c.addLog('向另一杯水中滴入一滴品红溶液', 'ev');
+      c.toast('品红开始扩散', 1200, 'ok');
+    },
+    'thermo': function (obj, c) {
+      c.toast('温度计读数：' + Math.round(c.state.temp) + ' ℃');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 30);
+    s.temp = 25 - 17 * p;
+    c.$('#en-temp').textContent = Math.round(s.temp) + ' ℃';
+    c.$('#en-merc').setAttribute('y', (340 + p * 60).toFixed(1));
+    c.$('#en-merc').setAttribute('height', (80 - p * 60).toFixed(1));
+    if (p >= .9) s.cold = true;
+    if (s.dye) {
+      const q = Math.min(1, (t - 4) / 35);
+      const d = c.$('#dye');
+      d.setAttribute('opacity', (.4 + q * .55).toFixed(2));
+      d.setAttribute('rx', (10 + q * 60).toFixed(1));
+      d.setAttribute('ry', (6 + q * 34).toFixed(1));
+      d.setAttribute('cy', (410 - q * 40).toFixed(1));
+      if (q >= .9) s.spread = true;
+    }
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('硝酸铵溶解后温度降到约 8 ℃，说明该过程吸热', 'ok');
+    if (s.spread) c.addLog('品红自发向四周扩散，体系混乱度增大 → 熵增', 'ok');
+    c.addLog('熵增与能量最低共同决定自发过程的方向', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.salt ? 30 : 0) + (s.cold ? 30 : 0) + (s.spread ? 40 : 0);
+    s.verdict = s.spread ? '成功观察到溶解吸热与品红自发扩散' : '实验完成，但未观察品红扩散';
+  },
+  onReset: function (s) {
+    s.salt = false; s.dye = false; s.cold = false; s.spread = false; s.temp = 25; s._tick = 0;
+    const sd = document.querySelector('#en-salt'); if (sd) sd.setAttribute('opacity', '0');
+    const d = document.querySelector('#dye');
+    if (d) {
+      d.setAttribute('opacity', '0');
+      d.setAttribute('rx', '10'); d.setAttribute('ry', '6'); d.setAttribute('cy', '410');
+    }
+    const merc = document.querySelector('#en-merc');
+    if (merc) { merc.setAttribute('y', '340'); merc.setAttribute('height', '80'); }
+    const tt = document.querySelector('#en-temp'); if (tt) tt.textContent = '25 ℃';
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

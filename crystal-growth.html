@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晶体的制备与观察 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `晶体的制备与观察`,
+  eq: `CuSO₄ · 5 H₂O（蓝色晶体）`,
+  brief: `加热溶解、放入晶种、降温结晶，观察蓝色晶体生长`,
+  goals: ["掌握冷却结晶法制备晶体", "观察晶体的规则几何外形", "理解重结晶提纯的原理"],
+  principle: ["加热使硫酸铜充分溶解配成饱和溶液，放入晶种后缓慢降温，溶解度下降使溶液过饱和。", "过剩溶质在晶种表面按点阵规则析出，晶体逐渐长大，呈现规则的几何外形（自范性）。", "降温越慢、扰动越小，晶体越大越完整；重结晶利用溶解度差异提纯物质。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { heated: false, threaded: false, cooled: false, grown: false, _tick: 0 },
+  checklist: [
+    { key: 'heated', text: '加热使硫酸铜固体溶解，形成饱和溶液' },
+    { key: 'threaded', text: '把系有晶种的细线放入溶液' },
+    { key: 'cooled', text: '用冰水降温，观察晶体析出长大' }
+  ],
+  checklistItems: [
+    { text: '加热溶解', key: 'heated' },
+    { text: '放入晶种', key: 'threaded' },
+    { text: '降温结晶', key: 'grown' }
+  ],
+  svg: `
+    <rect x="0" y="460" width="800" height="80" fill="#d8dee6"/>
+    <rect x="0" y="460" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 烧杯与溶液 -->
+    <rect x="330" y="280" width="160" height="160" rx="8" fill="rgba(215,232,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect id="cr-solution" x="334" y="310" width="152" height="126" fill="rgba(70,130,210,.55)"/>
+    <rect id="cr-crystals" x="334" y="424" width="152" height="12" fill="rgba(40,95,175,.8)"/>
+    <text x="410" y="454" text-anchor="middle" font-size="10" fill="#627386">硫酸铜溶液</text>
+
+    <!-- 细线 -->
+    <g class="hit" data-object="thread">
+      <line id="cr-thread" x1="410" y1="200" x2="410" y2="404" stroke="#8a96a4" stroke-width="2" opacity="0"/>
+      <text x="410" y="190" text-anchor="middle" font-size="10" fill="#627386">细线 + 晶种</text>
+      <g id="crystal" transform="translate(410 388) scale(0.25)" opacity="0">
+        <polygon points="0,-26 18,0 0,26 -18,0" fill="#2a6fc9" stroke="#1a4f9a" stroke-width="2"/>
+        <polygon points="0,-26 18,0 0,0" fill="#4a8fe0" opacity=".7"/>
+        <polygon points="-14,8 0,0 0,18" fill="#2f78cf" opacity=".7"/>
+      </g>
+    </g>
+
+    <!-- 酒精灯 -->
+    <g class="hit" data-object="burner">
+      <g id="cr-flame" opacity="0">
+        <path d="M410 460 Q392 432 410 406 Q428 432 410 460 Z" fill="#ffb347"/>
+        <path d="M410 450 Q402 433 410 419 Q418 433 410 450 Z" fill="#fff3c4"/>
+      </g>
+      <rect x="392" y="460" width="36" height="10" rx="3" fill="#627386"/>
+      <rect x="384" y="469" width="52" height="10" rx="4" fill="#8a96a4"/>
+    </g>
+
+    <!-- 冰水浴 -->
+    <g class="hit" data-object="cool">
+      <g id="ice" opacity="0">
+        <rect x="306" y="404" width="26" height="24" rx="4" fill="rgba(200,235,255,.9)" stroke="#8cc4e0" stroke-width="1.5"/>
+        <rect x="490" y="404" width="26" height="24" rx="4" fill="rgba(200,235,255,.9)" stroke="#8cc4e0" stroke-width="1.5"/>
+        <rect x="302" y="424" width="22" height="20" rx="4" fill="rgba(200,235,255,.9)" stroke="#8cc4e0" stroke-width="1.5"/>
+        <rect x="496" y="424" width="22" height="20" rx="4" fill="rgba(200,235,255,.9)" stroke="#8cc4e0" stroke-width="1.5"/>
+      </g>
+      <text x="400" y="492" text-anchor="middle" font-size="10" fill="#627386">冰水浴降温</text>
+    </g>
+
+    <text x="400" y="520" text-anchor="middle" font-size="11" fill="#6a7484">降温使溶液过饱和，溶质在晶种表面规则排列、晶体长大</text>
+  `,
+  actions: {
+    'burner': function (obj, c) {
+      if (c.state.heated) { c.toast('溶液已经达到饱和'); return; }
+      c.state.heated = true;
+      c.$('#cr-flame').setAttribute('opacity', '1');
+      c.$('#cr-solution').setAttribute('fill', 'rgba(50,105,185,.65)');
+      c.addLog('加热烧杯并搅拌，使硫酸铜固体全部溶解形成饱和溶液', 'ev');
+      c.toast('饱和溶液已配好', 1200, 'ok');
+    },
+    'thread': function (obj, c) {
+      if (!c.state.heated) { c.toast('先加热配制饱和溶液', 1600, 'danger'); return; }
+      if (c.state.threaded) { c.toast('晶种已经放入'); return; }
+      c.state.threaded = true;
+      c.$('#cr-thread').setAttribute('opacity', '1');
+      c.$('#crystal').setAttribute('opacity', '1');
+      c.addLog('把系有小晶种的细线悬入饱和溶液中', 'ev');
+      c.toast('晶种已放入', 1200, 'ok');
+    },
+    'cool': function (obj, c) {
+      if (!c.state.threaded) { c.toast('先放入晶种，再降温结晶', 1600, 'danger'); return; }
+      if (c.state.cooled) { c.toast('正在降温结晶'); return; }
+      c.state.cooled = true;
+      c.$('#ice').setAttribute('opacity', '1');
+      c.$('#cr-flame').setAttribute('opacity', '0');
+      c.addLog('撤去酒精灯，把烧杯放入冰水中降温', 'ev');
+      c.startReaction();
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 45);
+    const scale = 0.4 + p * 2.4;
+    c.$('#crystal').setAttribute('transform', 'translate(410 388) scale(' + scale.toFixed(2) + ')');
+    c.$('#cr-solution').setAttribute('fill', p > .5 ? 'rgba(120,175,220,.45)' : 'rgba(50,105,185,.65)');
+    c.$('#cr-crystals').setAttribute('height', (12 + p * 10).toFixed(1));
+    c.$('#cr-crystals').setAttribute('y', (436 - p * 10).toFixed(1));
+    if (p >= .9) s.grown = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('细线周围长出规则的蓝色硫酸铜晶体', 'ok');
+    c.addLog('晶体具有自范性，规则几何外形源于微粒的周期性排列', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.heated ? 25 : 0) + (s.threaded ? 25 : 0) + (s.grown ? 50 : 0);
+    s.verdict = s.grown ? '成功制得蓝色硫酸铜晶体' : '结晶尚未完成';
+  },
+  onReset: function (s) {
+    s.heated = false; s.threaded = false; s.cooled = false; s.grown = false; s._tick = 0;
+    const f = document.querySelector('#cr-flame'); if (f) f.setAttribute('opacity', '0');
+    const th = document.querySelector('#cr-thread'); if (th) th.setAttribute('opacity', '0');
+    const cr = document.querySelector('#crystal');
+    if (cr) { cr.setAttribute('opacity', '0'); cr.setAttribute('transform', 'translate(410 388) scale(0.25)'); }
+    const sol = document.querySelector('#cr-solution'); if (sol) sol.setAttribute('fill', 'rgba(70,130,210,.55)');
+    const cry = document.querySelector('#cr-crystals');
+    if (cry) { cry.setAttribute('height', '12'); cry.setAttribute('y', '424'); }
+    const ice = document.querySelector('#ice'); if (ice) ice.setAttribute('opacity', '0');
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

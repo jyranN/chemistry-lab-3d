@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>有机物与无机物的区别 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `有机物与无机物的区别`,
+  eq: `蔗糖 C₁₂H₂₂O₁₁（有机物） / NaCl（无机物）`,
+  brief: `加热对比：蔗糖炭化变黑，NaCl 熔化并能导电`,
+  goals: ["对比有机物与无机物的可燃性", "对比两类物质的导电性差异", "建立有机物的初步概念"],
+  principle: ["有机物大多含碳、易燃烧：蔗糖受热炭化变黑并冒烟，生成碳等新物质。", "NaCl 是离子晶体，受热熔化后自由离子定向移动而导电，灯泡发光；蔗糖熔化不导电。", "有机物种类远多于无机物（千万级 vs 百万级），碳原子的四价与成链能力是根本原因。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { sugarReady: false, saltReady: false, heated: false, charred: false, melted: false, _tick: 0 },
+  checklist: [
+    { key: 'sugarReady', text: '把蔗糖放入左侧试管' },
+    { key: 'saltReady', text: '把 NaCl 放入右侧试管' },
+    { key: 'heated', text: '点燃酒精灯，同时加热两支试管' },
+    { key: 'charred', text: '观察蔗糖炭化变黑、NaCl 熔化导电' }
+  ],
+  checklistItems: [
+    { text: '放置蔗糖', key: 'sugarReady' },
+    { text: '放置 NaCl', key: 'saltReady' },
+    { text: '加热样品', key: 'heated' },
+    { text: '现象对比', key: 'charred' }
+  ],
+  svg: `
+    <rect x="0" y="450" width="800" height="90" fill="#d8dee6"/>
+    <rect x="0" y="450" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 左试管：蔗糖 -->
+    <g class="hit" data-object="sugar">
+      <path d="M244 240 L244 390 Q244 414 270 414 Q296 414 296 390 L296 240" fill="rgba(220,235,245,.2)" stroke="#5a7090" stroke-width="2.5"/>
+      <ellipse id="sugar-sample" cx="270" cy="398" rx="20" ry="9" fill="#f6f6f6" stroke="#d5dde6"/>
+      <rect id="sugar-char" x="248" y="384" width="44" height="26" rx="8" fill="#2a2018" opacity="0"/>
+      <g id="sugar-smoke" opacity="0">
+        <circle cx="264" cy="350" r="7" fill="rgba(80,80,80,.35)"/>
+        <circle cx="278" cy="334" r="9" fill="rgba(80,80,80,.28)"/>
+        <circle cx="268" cy="316" r="6" fill="rgba(80,80,80,.22)"/>
+      </g>
+      <text x="270" y="230" text-anchor="middle" font-size="10" fill="#627386">蔗糖</text>
+    </g>
+
+    <!-- 右试管：NaCl -->
+    <g class="hit" data-object="salt">
+      <path d="M524 240 L524 390 Q524 414 550 414 Q576 414 576 390 L576 240" fill="rgba(220,235,245,.2)" stroke="#5a7090" stroke-width="2.5"/>
+      <g id="salt-sample">
+        <rect x="536" y="392" width="10" height="10" fill="#fbfdff" stroke="#d5dde6" transform="rotate(10 541 397)"/>
+        <rect x="550" y="388" width="10" height="10" fill="#fbfdff" stroke="#d5dde6" transform="rotate(-8 555 393)"/>
+        <rect x="560" y="396" width="9" height="9" fill="#fbfdff" stroke="#d5dde6" transform="rotate(18 564 400)"/>
+      </g>
+      <rect id="salt-melt" x="528" y="400" width="44" height="12" rx="5" fill="rgba(230,240,250,.8)" opacity="0"/>
+      <line x1="540" y1="240" x2="540" y2="300" stroke="#8a96a4" stroke-width="2"/>
+      <line x1="560" y1="240" x2="560" y2="300" stroke="#8a96a4" stroke-width="2"/>
+      <text x="550" y="230" text-anchor="middle" font-size="10" fill="#627386">NaCl</text>
+    </g>
+
+    <!-- 灯泡与电池 -->
+    <g class="hit" data-object="bulb">
+      <path d="M540 240 L540 190 L660 190 L660 210" fill="none" stroke="#4a5a6a" stroke-width="2.5"/>
+      <path d="M560 240 L560 210 L640 210 L640 250" fill="none" stroke="#4a5a6a" stroke-width="2.5"/>
+      <circle cx="682" cy="236" r="24" fill="rgba(255,240,190,.25)" stroke="#8a96a4" stroke-width="2"/>
+      <path d="M672 244 L678 228 L684 244 L690 228" fill="none" stroke="#8a96a4" stroke-width="2"/>
+      <circle id="bulb-glow" cx="682" cy="236" r="40" fill="rgba(255,220,120,.45)" opacity="0"/>
+      <rect x="650" y="286" width="64" height="34" rx="4" fill="#4a5a6a"/>
+      <text x="682" y="308" text-anchor="middle" font-size="10" fill="#f2f4f6">电池</text>
+      <path d="M650 302 L640 302 L640 250" fill="none" stroke="#4a5a6a" stroke-width="2.5"/>
+      <text x="682" y="340" text-anchor="middle" font-size="10" fill="#627386">导电性检验</text>
+    </g>
+
+    <!-- 酒精灯（同时加热） -->
+    <g class="hit" data-object="burner">
+      <g id="org-flame-l" opacity="0">
+        <path d="M270 450 Q254 424 270 400 Q286 424 270 450 Z" fill="#ffb347"/>
+      </g>
+      <g id="org-flame-r" opacity="0">
+        <path d="M550 450 Q534 424 550 400 Q566 424 550 450 Z" fill="#ffb347"/>
+      </g>
+      <rect x="254" y="450" width="32" height="8" rx="3" fill="#627386"/>
+      <rect x="534" y="450" width="32" height="8" rx="3" fill="#627386"/>
+      <rect x="246" y="458" width="48" height="8" rx="3" fill="#8a96a4"/>
+      <rect x="526" y="458" width="48" height="8" rx="3" fill="#8a96a4"/>
+      <text x="410" y="484" text-anchor="middle" font-size="10" fill="#627386">酒精灯加热</text>
+    </g>
+
+    <text x="400" y="516" text-anchor="middle" font-size="11" fill="#6a7484">有机物大多含碳、易燃烧；NaCl 熔化后离子自由移动而导电</text>
+  `,
+  actions: {
+    'sugar': function (obj, c) {
+      if (c.state.sugarReady) { c.toast('蔗糖已经在试管中'); return; }
+      c.state.sugarReady = true;
+      c.addLog('向左侧试管加入少量蔗糖固体', 'ev');
+      c.toast('蔗糖已加入', 1000, 'ok');
+    },
+    'salt': function (obj, c) {
+      if (c.state.saltReady) { c.toast('NaCl 已经在试管中'); return; }
+      c.state.saltReady = true;
+      c.addLog('向右侧试管加入少量 NaCl 固体，并接好导电装置', 'ev');
+      c.toast('NaCl 已加入', 1000, 'ok');
+    },
+    'burner': function (obj, c) {
+      if (!c.state.sugarReady || !c.state.saltReady) { c.toast('先分别放入蔗糖和 NaCl 样品', 1800, 'danger'); return; }
+      if (c.state.heated) { c.toast('正在加热中'); return; }
+      c.state.heated = true;
+      c.$('#org-flame-l').setAttribute('opacity', '1');
+      c.$('#org-flame-r').setAttribute('opacity', '1');
+      c.addLog('点燃酒精灯，同时加热两支试管中的样品', 'ev');
+      c.startReaction();
+    },
+    'bulb': function (obj, c) {
+      if (c.state.melted) { c.addLog('NaCl 熔化后产生自由移动的离子，灯泡发光 → 能导电', 'ok'); }
+      else { c.toast('加热使 NaCl 熔化后，再观察灯泡是否发光'); }
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 40);
+    if (p > .35) {
+      c.$('#sugar-char').setAttribute('opacity', ((p - .35) / .65).toFixed(2));
+      c.$('#sugar-sample').setAttribute('opacity', (.9 - p * .8).toFixed(2));
+      c.$('#sugar-smoke').setAttribute('opacity', (p * .9).toFixed(2));
+    }
+    if (p > .45) {
+      const q = (p - .45) / .55;
+      c.$('#salt-melt').setAttribute('opacity', q.toFixed(2));
+      c.$('#salt-sample').setAttribute('opacity', (1 - q).toFixed(2));
+      c.$('#bulb-glow').setAttribute('opacity', (q * .9).toFixed(2));
+      if (q >= .9) s.melted = true;
+    }
+    if (p >= .9) s.charred = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('蔗糖加热后变黑炭化，说明有机物含碳、能燃烧', 'warn');
+    c.addLog('NaCl 加热熔化，灯泡发光，说明离子化合物熔融后导电', 'ok');
+  },
+  assess: function (s, c) {
+    s.score = (s.sugarReady ? 20 : 0) + (s.saltReady ? 20 : 0) + (s.heated ? 20 : 0) + (s.charred ? 20 : 0) + (s.melted ? 20 : 0);
+    s.verdict = s.charred && s.melted ? '成功对比有机物与无机物的性质差异' : '对比现象尚不完整';
+  },
+  onReset: function (s) {
+    s.sugarReady = false; s.saltReady = false; s.heated = false; s.charred = false; s.melted = false; s._tick = 0;
+    ['#org-flame-l', '#org-flame-r'].forEach(sel => {
+      const el = document.querySelector(sel); if (el) el.setAttribute('opacity', '0');
+    });
+    const ch = document.querySelector('#sugar-char'); if (ch) ch.setAttribute('opacity', '0');
+    const ss = document.querySelector('#sugar-sample'); if (ss) ss.setAttribute('opacity', '1');
+    const sm = document.querySelector('#sugar-smoke'); if (sm) sm.setAttribute('opacity', '0');
+    const melt = document.querySelector('#salt-melt'); if (melt) melt.setAttribute('opacity', '0');
+    const salt = document.querySelector('#salt-sample'); if (salt) salt.setAttribute('opacity', '1');
+    const glow = document.querySelector('#bulb-glow'); if (glow) glow.setAttribute('opacity', '0');
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

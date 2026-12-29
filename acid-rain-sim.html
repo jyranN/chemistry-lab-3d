@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模拟酸雨的形成与危害 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `模拟酸雨的形成与危害`,
+  eq: `SO₂ + H₂O ⇌ H₂SO₃；2 H₂SO₃ + O₂ → 2 H₂SO₄`,
+  brief: `燃烧硫粉生成 SO₂，溶于水后测 pH、观察叶片`,
+  goals: ["认识酸雨的形成过程", "掌握 pH 试纸的使用方法", "了解酸雨对植物和建筑的危害"],
+  principle: ["硫燃烧生成二氧化硫：S + O₂ → SO₂；SO₂ 溶于水：SO₂ + H₂O ⇌ H₂SO₃，再被氧化：2 H₂SO₃ + O₂ → 2 H₂SO₄。", "通常把 pH 小于 5.6 的降水称为酸雨，硫酸型酸雨是我国最主要的酸雨类型。", "酸雨腐蚀大理石建筑、酸化土壤与水体，使植物叶片枯萎、鱼类死亡。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { burned: false, wet: false, tested: false, damaged: false, _tick: 0 },
+  checklist: [
+    { key: 'burned', text: '在集气瓶中燃烧硫粉，生成 SO₂' },
+    { key: 'wet', text: '向集气瓶中喷水，使 SO₂ 溶解' },
+    { key: 'tested', text: '用 pH 试纸检测，pH 小于 5.6' },
+    { key: 'damaged', text: '观察酸雨对植物叶片的危害' }
+  ],
+  checklistItems: [
+    { text: '燃烧硫粉', key: 'burned' },
+    { text: '喷水吸收', key: 'wet' },
+    { text: 'pH 检测', key: 'tested' },
+    { text: '叶片受害', key: 'damaged' }
+  ],
+  svg: `
+    <rect x="0" y="450" width="800" height="90" fill="#d8dee6"/>
+    <rect x="0" y="450" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 集气瓶 -->
+    <rect x="270" y="230" width="190" height="200" rx="8" fill="rgba(215,232,242,.15)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect id="so2-haze" x="274" y="234" width="182" height="192" rx="6" fill="rgba(196,206,176,.65)" opacity="0"/>
+    <rect id="acid-water" x="274" y="404" width="182" height="0" fill="rgba(175,210,230,.65)"/>
+    <text x="365" y="218" text-anchor="middle" font-size="10" fill="#627386">集气瓶</text>
+
+    <!-- 燃烧匙 -->
+    <g class="hit" data-object="spoon">
+      <rect x="352" y="150" width="6" height="200" fill="#8a96a4"/>
+      <path d="M340 350 Q340 376 365 376 Q390 376 390 350 Z" fill="#9aa6b4" stroke="#6a7484" stroke-width="1.5"/>
+      <ellipse id="sulfur" cx="365" cy="352" rx="18" ry="8" fill="#e8d44a"/>
+      <g id="acid-flame" opacity="0">
+        <path d="M365 344 Q350 320 365 296 Q380 320 365 344 Z" fill="#7fa8ff"/>
+        <path d="M365 338 Q358 322 365 310 Q372 322 365 338 Z" fill="#dbe7ff"/>
+      </g>
+      <text x="365" y="140" text-anchor="middle" font-size="10" fill="#627386">燃烧匙（硫粉）</text>
+    </g>
+
+    <!-- pH 试纸 -->
+    <g class="hit" data-object="ph">
+      <rect id="ph-paper" x="498" y="300" width="26" height="80" rx="3" fill="#efe39a" stroke="#c9bd7a" stroke-width="1.5"/>
+      <text x="511" y="396" text-anchor="middle" font-size="10" fill="#627386">pH 试纸</text>
+    </g>
+
+    <!-- 植物叶片 -->
+    <g class="hit" data-object="leaf">
+      <path id="leaf" d="M600 350 Q630 300 690 316 Q676 376 620 384 Q600 372 600 350 Z"
+            fill="#5aa86a" stroke="#3f8251" stroke-width="2"/>
+      <path d="M606 356 Q640 344 676 326" fill="none" stroke="#3f8251" stroke-width="1.5" opacity=".6"/>
+      <text x="648" y="404" text-anchor="middle" font-size="10" fill="#627386">植物叶片</text>
+    </g>
+
+    <!-- 喷水瓶 -->
+    <g class="hit" data-object="spray">
+      <rect x="120" y="330" width="56" height="90" rx="10" fill="rgba(215,235,245,.35)" stroke="#5a7090" stroke-width="2"/>
+      <rect x="132" y="310" width="20" height="22" rx="3" fill="#8a96a4"/>
+      <path d="M152 316 L176 304 L180 312 L158 324 Z" fill="#8a96a4"/>
+      <rect x="124" y="372" width="48" height="44" rx="6" fill="rgba(160,200,230,.55)"/>
+      <text x="148" y="440" text-anchor="middle" font-size="10" fill="#627386">喷水瓶</text>
+    </g>
+
+    <text x="400" y="500" text-anchor="middle" font-size="11" fill="#6a7484">SO₂ 溶于水生成亚硫酸，被氧化后形成硫酸型酸雨</text>
+  `,
+  actions: {
+    'spoon': function (obj, c) {
+      if (c.state.burned) { c.toast('硫粉已经燃烧完了'); return; }
+      c.state.burned = true;
+      c.$('#acid-flame').setAttribute('opacity', '1');
+      c.$('#sulfur').setAttribute('fill', '#c9b83a');
+      c.addLog('点燃燃烧匙中的硫粉，发出淡蓝色火焰', 'ev');
+      c.startReaction();
+    },
+    'spray': function (obj, c) {
+      if (!c.state.burned) { c.toast('先燃烧硫粉，生成 SO₂ 气体', 1800, 'danger'); return; }
+      if (c.state.wet) { c.toast('已经喷过水了'); return; }
+      c.state.wet = true;
+      c.addLog('向集气瓶中喷入少量水，SO₂ 溶解生成亚硫酸', 'ev');
+      c.toast('SO₂ 已溶于水', 1200, 'ok');
+    },
+    'ph': function (obj, c) {
+      if (!c.state.wet) { c.toast('先喷水，让 SO₂ 溶解形成酸液', 1800, 'danger'); return; }
+      if (c.state.tested) { c.toast('pH 试纸已经变红，pH 约为 4'); return; }
+      c.state.tested = true;
+      c.$('#ph-paper').setAttribute('fill', '#dd6a3a');
+      c.addLog('用 pH 试纸测得溶液 pH ≈ 4，小于 5.6 → 判定为酸雨', 'warn');
+      c.toast('pH ≈ 4，呈酸性', 1500, 'danger');
+    },
+    'leaf': function (obj, c) {
+      if (!c.state.tested) { c.toast('先检测酸液的 pH，再把酸液滴到叶片上'); return; }
+      if (c.state.damaged) { c.toast('叶片已经发黄枯萎'); return; }
+      c.state.damaged = true;
+      c.$('#leaf').setAttribute('fill', '#b3a845');
+      c.addLog('酸液滴在叶片上，叶片逐渐发黄、枯萎', 'danger');
+      c.toast('叶片受到酸雨危害', 1500, 'danger');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 30);
+    c.$('#so2-haze').setAttribute('opacity', (p * .85).toFixed(2));
+    c.$('#acid-flame').setAttribute('opacity', (0.55 + Math.sin(t * 1.2) * .3).toFixed(2));
+    if (s.wet) {
+      const w = c.$('#acid-water');
+      w.setAttribute('height', '26');
+      w.setAttribute('y', '404');
+    }
+    if (s.tested && t >= 60) return 'done';
+    if (t >= 140) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('模拟酸雨形成完毕：SO₂ 溶于水并氧化，pH 低于 5.6', 'ok');
+    c.addLog('酸雨会腐蚀建筑、使土壤酸化、危害植物生长', 'warn');
+  },
+  assess: function (s, c) {
+    s.score = (s.burned ? 25 : 0) + (s.wet ? 25 : 0) + (s.tested ? 30 : 0) + (s.damaged ? 20 : 0);
+    s.verdict = s.tested ? '成功模拟酸雨并检测其酸性' : '模拟进行中，尚未完成 pH 检测';
+  },
+  onReset: function (s) {
+    s.burned = false; s.wet = false; s.tested = false; s.damaged = false; s._tick = 0;
+    const fl = document.querySelector('#acid-flame'); if (fl) fl.setAttribute('opacity', '0');
+    const haze = document.querySelector('#so2-haze'); if (haze) haze.setAttribute('opacity', '0');
+    const water = document.querySelector('#acid-water');
+    if (water) { water.setAttribute('height', '0'); water.setAttribute('y', '404'); }
+    const paper = document.querySelector('#ph-paper'); if (paper) paper.setAttribute('fill', '#efe39a');
+    const leaf = document.querySelector('#leaf'); if (leaf) leaf.setAttribute('fill', '#5aa86a');
+    const sulfur = document.querySelector('#sulfur'); if (sulfur) sulfur.setAttribute('fill', '#e8d44a');
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

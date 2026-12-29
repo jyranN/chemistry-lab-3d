@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原电池原理 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `原电池原理`,
+  eq: `负极：Zn − 2 e⁻ → Zn²⁺；正极：2 H⁺ + 2 e⁻ → H₂ ↑`,
+  brief: `铜锌原电池：锌失电子，铜上冒氢气，电流计偏转`,
+  goals: ["理解原电池的构成条件", "观察电流计偏转与电极现象", "理解化学能向电能的转化"],
+  principle: ["原电池构成条件：两个活泼性不同的电极、电解质溶液、形成闭合回路、能自发进行的氧化还原反应。", "负极（Zn）失电子：Zn − 2e⁻ → Zn²⁺；正极（Cu）上溶液中的 H⁺ 得电子：2 H⁺ + 2e⁻ → H₂ ↑，故铜片表面冒气泡。", "电子经导线由锌流向铜形成电流，电流计指针偏转，化学能转化为电能。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { zn: false, cu: false, current: false, bubbles: false, _tick: 0 },
+  checklist: [
+    { key: 'zn', text: '将锌片插入稀硫酸中' },
+    { key: 'cu', text: '将铜片插入稀硫酸中' },
+    { key: 'current', text: '用导线连接两极，电流计指针偏转' },
+    { key: 'bubbles', text: '铜片表面产生氢气气泡' }
+  ],
+  checklistItems: [
+    { text: '插入锌片', key: 'zn' },
+    { text: '插入铜片', key: 'cu' },
+    { text: '电流计偏转', key: 'current' },
+    { text: '铜片冒气泡', key: 'bubbles' }
+  ],
+  svg: `
+    <rect x="0" y="450" width="800" height="90" fill="#d8dee6"/>
+    <rect x="0" y="450" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 烧杯 -->
+    <rect x="255" y="290" width="230" height="150" rx="8" fill="rgba(215,232,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect x="259" y="342" width="222" height="94" fill="rgba(170,205,235,.5)"/>
+    <text x="370" y="436" text-anchor="middle" font-size="10" fill="#627386">稀硫酸</text>
+
+    <!-- 锌片 -->
+    <g class="hit" data-object="zn">
+      <rect id="zn-plate" x="310" y="236" width="14" height="196" rx="3" fill="#9aa6b4" stroke="#7a8694" stroke-width="1.5"/>
+      <text x="317" y="226" text-anchor="middle" font-size="10" fill="#627386">Zn</text>
+    </g>
+
+    <!-- 铜片 -->
+    <g class="hit" data-object="cu">
+      <rect x="418" y="236" width="14" height="196" rx="3" fill="#c9803e" stroke="#a8652c" stroke-width="1.5"/>
+      <g id="cu-bubbles" opacity="0">
+        <circle id="cu-b1" cx="432" cy="380" r="3" fill="rgba(255,255,255,.9)"/>
+        <circle id="cu-b2" cx="438" cy="390" r="2.5" fill="rgba(255,255,255,.9)"/>
+        <circle id="cu-b3" cx="428" cy="372" r="2" fill="rgba(255,255,255,.9)"/>
+      </g>
+      <text x="425" y="226" text-anchor="middle" font-size="10" fill="#627386">Cu</text>
+    </g>
+
+    <!-- 导线 + 电流计 -->
+    <path d="M317 236 L317 176 Q317 156 340 156 L376 156" fill="none" stroke="#4a5a6a" stroke-width="3"/>
+    <path d="M425 236 L425 176 Q425 156 404 156 L386 156" fill="none" stroke="#4a5a6a" stroke-width="3"/>
+    <g class="hit" data-object="meter">
+      <circle cx="381" cy="156" r="34" fill="#fbfdff" stroke="#5a7090" stroke-width="2.5"/>
+      <path d="M361 170 A24 24 0 0 1 401 170" fill="none" stroke="#d5dde6" stroke-width="2"/>
+      <line id="needle" x1="381" y1="156" x2="381" y2="134" stroke="#d9534f" stroke-width="2.5" stroke-linecap="round" transform="rotate(-38 381 156)"/>
+      <circle cx="381" cy="156" r="3.5" fill="#4a5a6a"/>
+      <text x="381" y="206" text-anchor="middle" font-size="10" fill="#627386">电流计</text>
+    </g>
+
+    <text x="370" y="500" text-anchor="middle" font-size="11" fill="#6a7484">电子由锌片经导线流向铜片，溶液中 H⁺ 在铜片上得电子</text>
+  `,
+  actions: {
+    'zn': function (obj, c) {
+      if (c.state.zn) { c.toast('锌片已经插入'); return; }
+      c.state.zn = true;
+      c.addLog('将锌片插入稀硫酸中，锌表面开始缓慢反应', 'ev');
+      c.toast('锌片已插入', 1000, 'ok');
+      if (c.state.cu && !c.state.current) c.startReaction();
+    },
+    'cu': function (obj, c) {
+      if (c.state.cu) { c.toast('铜片已经插入'); return; }
+      c.state.cu = true;
+      c.addLog('将铜片插入稀硫酸中，用导线连接两极与电流计', 'ev');
+      c.toast('铜片已插入', 1000, 'ok');
+      if (c.state.zn && !c.state.current) c.startReaction();
+    },
+    'meter': function (obj, c) {
+      if (c.state.current) { c.toast('电流计指针发生偏转，说明产生了电流'); }
+      else { c.toast('电路尚未接通：需要同时插入锌片和铜片'); }
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 20);
+    c.$('#needle').setAttribute('transform', 'rotate(' + (-38 + p * 74).toFixed(1) + ' 381 156)');
+    c.$('#cu-bubbles').setAttribute('opacity', t > 12 ? '1' : '0');
+    for (let i = 1; i <= 3; i++) {
+      const b = c.$('#cu-b' + i);
+      if (!b) continue;
+      b.setAttribute('cy', 396 - ((t * 7 + i * 16) % 55));
+    }
+    c.$('#zn-plate').setAttribute('fill', t > 30 ? '#8a96a4' : '#9aa6b4');
+    if (t >= 25) s.current = true;
+    if (t >= 30) s.bubbles = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('电流计指针偏转，铜片上产生大量气泡（H₂）', 'ok');
+    c.addLog('原电池把化学能转化为电能，锌为负极、铜为正极', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.zn ? 25 : 0) + (s.cu ? 25 : 0) + (s.current ? 25 : 0) + (s.bubbles ? 25 : 0);
+    s.verdict = s.current ? '原电池成功工作，观察到电流与氢气' : '电路未完全接通';
+  },
+  onReset: function (s) {
+    s.zn = false; s.cu = false; s.current = false; s.bubbles = false; s._tick = 0;
+    const n = document.querySelector('#needle');
+    if (n) n.setAttribute('transform', 'rotate(-38 381 156)');
+    const b = document.querySelector('#cu-bubbles'); if (b) b.setAttribute('opacity', '0');
+    const zn = document.querySelector('#zn-plate'); if (zn) zn.setAttribute('fill', '#9aa6b4');
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>乙醇发酵 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `乙醇发酵`,
+  eq: `C₆H₁₂O₆ —酵母菌→ 2 C₂H₅OH + 2 CO₂ ↑`,
+  brief: `酵母分解蔗糖，气球鼓起，石灰水变浑浊`,
+  goals: ["观察发酵产生气体的现象", "学会用石灰水检验二氧化碳", "理解酶催化的温和性与专一性"],
+  principle: ["酵母菌分泌的酶把葡萄糖分解：C₆H₁₂O₆ —酶→ 2 C₂H₅OH + 2 CO₂ ↑，过程温和放热。", "产生的 CO₂ 使气球鼓起；通入澄清石灰水变浑浊：CO₂ + Ca(OH)₂ → CaCO₃ ↓ + H₂O。", "发酵装置不能完全密闭，防止气压过大胀破容器。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { yeast: false, balloon: false, milky: false, _tick: 0 },
+  checklist: [
+    { key: 'yeast', text: '向蔗糖溶液中加入干酵母' },
+    { key: 'balloon', text: '套上气球并观察到气球鼓起' },
+    { key: 'milky', text: '导出的气体使石灰水变浑浊' }
+  ],
+  checklistItems: [
+    { text: '加入酵母', key: 'yeast' },
+    { text: '气球鼓起', key: 'balloon' },
+    { text: '石灰水变浑浊', key: 'milky' }
+  ],
+  svg: `
+    <rect x="0" y="460" width="800" height="80" fill="#d8dee6"/>
+    <rect x="0" y="460" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 矿泉水瓶 -->
+    <g class="hit" data-object="bottle">
+      <rect x="245" y="300" width="95" height="150" rx="16" fill="rgba(215,235,245,.22)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect x="272" y="276" width="41" height="30" rx="4" fill="rgba(215,235,245,.25)" stroke="#5a7090" stroke-width="2.5"/>
+      <rect x="268" y="270" width="49" height="10" rx="3" fill="#8a96a4"/>
+      <rect x="249" y="352" width="87" height="94" rx="10" fill="rgba(230,210,160,.5)"/>
+      <g id="yeast-dots" opacity="0">
+        <circle cx="270" cy="430" r="2.5" fill="#c9a86a"/>
+        <circle cx="292" cy="424" r="2" fill="#c9a86a"/>
+        <circle cx="310" cy="432" r="2.5" fill="#c9a86a"/>
+        <circle cx="325" cy="422" r="2" fill="#c9a86a"/>
+      </g>
+      <text x="292" y="470" text-anchor="middle" font-size="10" fill="#627386">蔗糖溶液 + 酵母</text>
+    </g>
+
+    <!-- 气泡 -->
+    <circle id="fbub1" cx="265" cy="410" r="4" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="fbub2" cx="290" cy="418" r="5" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="fbub3" cx="315" cy="408" r="3.5" fill="rgba(255,255,255,.9)" opacity="0"/>
+    <circle id="fbub4" cx="328" cy="416" r="3" fill="rgba(255,255,255,.9)" opacity="0"/>
+
+    <!-- 气球 -->
+    <g class="hit" data-object="balloon">
+      <ellipse id="balloon" cx="292" cy="252" rx="18" ry="9" fill="#e0708c" stroke="#c15a76" stroke-width="1.5"/>
+      <path d="M286 262 L292 270 L298 262" fill="#c15a76"/>
+      <text x="292" y="222" text-anchor="middle" font-size="10" fill="#627386">气球</text>
+    </g>
+
+    <!-- 导管 -->
+    <path d="M317 292 Q420 292 470 330 Q500 352 520 372" fill="none" stroke="#5a7090" stroke-width="2.5"/>
+
+    <!-- 石灰水试管 -->
+    <g class="hit" data-object="lime">
+      <path d="M520 300 L520 388 Q520 412 545 412 Q570 412 570 388 L570 300"
+            fill="rgba(220,235,245,.2)" stroke="#5a7090" stroke-width="2.5"/>
+      <path d="M524 340 L524 388 Q524 408 545 408 Q566 408 566 388 L566 340 Z"
+            fill="rgba(200,225,235,.35)"/>
+      <path id="lime-milk" d="M524 340 L524 388 Q524 408 545 408 Q566 408 566 388 L566 340 Z"
+            fill="rgba(245,245,235,.85)" opacity="0"/>
+      <circle id="lbub1" cx="540" cy="392" r="3" fill="rgba(255,255,255,.9)" opacity="0"/>
+      <circle id="lbub2" cx="552" cy="384" r="2.5" fill="rgba(255,255,255,.9)" opacity="0"/>
+      <text x="545" y="436" text-anchor="middle" font-size="10" fill="#627386">澄清石灰水</text>
+    </g>
+
+    <text x="400" y="510" text-anchor="middle" font-size="11" fill="#6a7484">发酵放热，CO₂ 使澄清石灰水变浑浊</text>
+  `,
+  actions: {
+    'bottle': function (obj, c) {
+      if (c.state.yeast) { c.toast('酵母已经加入'); return; }
+      c.state.yeast = true;
+      c.$('#yeast-dots').setAttribute('opacity', '1');
+      c.addLog('向蔗糖水溶液中加入干酵母，轻轻搅拌', 'ev');
+      c.toast('酵母已加入', 1200, 'ok');
+    },
+    'balloon': function (obj, c) {
+      if (!c.state.yeast) { c.toast('先在瓶中加入酵母，再套气球', 1800, 'danger'); return; }
+      if (c.state.balloon) { c.toast('气球正在鼓起，观察现象'); return; }
+      c.state.balloon = true;
+      c.addLog('在瓶口套上气球，酵母开始发酵产生 CO₂', 'ev');
+      c.startReaction();
+    },
+    'lime': function (obj, c) {
+      if (c.state.milky) { c.addLog('澄清石灰水变浑浊 → CO₂ + Ca(OH)₂ → CaCO₃ ↓ + H₂O', 'ok'); }
+      else { c.toast('把发酵产生的气体通入澄清石灰水检验 CO₂'); }
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 45);
+    for (let i = 1; i <= 4; i++) {
+      const b = c.$('#fbub' + i);
+      if (!b) continue;
+      b.setAttribute('cy', 430 - ((t * 8 + i * 15) % 90));
+      b.setAttribute('opacity', '.85');
+    }
+    const bal = c.$('#balloon');
+    bal.setAttribute('rx', (18 + p * 44).toFixed(1));
+    bal.setAttribute('ry', (9 + p * 36).toFixed(1));
+    if (t >= 15) {
+      c.$('#lbub1').setAttribute('opacity', '.8');
+      c.$('#lbub2').setAttribute('opacity', '.8');
+      c.$('#lbub1').setAttribute('cy', 400 - ((t * 5) % 45));
+      c.$('#lbub2').setAttribute('cy', 392 - ((t * 4 + 10) % 40));
+      c.$('#lime-milk').setAttribute('opacity', (p * .9).toFixed(2));
+      if (p >= .8) s.milky = true;
+    }
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('气球明显鼓起，说明发酵产生了大量气体', 'ok');
+    c.addLog('澄清石灰水变浑浊，证明气体是 CO₂', 'ok');
+    c.addLog('葡萄糖被酵母菌分解为乙醇和二氧化碳', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.yeast ? 30 : 0) + (s.balloon ? 30 : 0) + (s.milky ? 40 : 0);
+    s.verdict = s.milky ? '发酵成功，收集并检验了 CO₂' : '发酵进行中，现象尚未完全出现';
+  },
+  onReset: function (s) {
+    s.yeast = false; s.balloon = false; s.milky = false; s._tick = 0;
+    const yd = document.querySelector('#yeast-dots'); if (yd) yd.setAttribute('opacity', '0');
+    const bal = document.querySelector('#balloon');
+    if (bal) { bal.setAttribute('rx', '18'); bal.setAttribute('ry', '9'); }
+    const milk = document.querySelector('#lime-milk'); if (milk) milk.setAttribute('opacity', '0');
+    for (let i = 1; i <= 4; i++) {
+      const b = document.querySelector('#fbub' + i); if (b) b.setAttribute('opacity', '0');
+    }
+    ['#lbub1', '#lbub2'].forEach(sel => {
+      const el = document.querySelector(sel); if (el) el.setAttribute('opacity', '0');
+    });
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

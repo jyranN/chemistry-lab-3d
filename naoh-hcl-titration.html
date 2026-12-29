@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>酸碱中和滴定 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `酸碱中和滴定`,
+  eq: `NaOH + HCl → NaCl + H₂O（酚酞指示剂）`,
+  brief: `已知浓度 HCl 滴定未知 NaOH，判断滴定终点`,
+  goals: ["练习滴定管规范操作", "理解酸碱指示剂变色原理", "学会数据处理与误差分析"],
+  principle: ["中和反应的定量关系：c(待测) × V(待测) = c(标准) × V(标准)，由消耗标准液的体积即可求出待测浓度。", "酚酞在酸性和中性溶液中无色、在碱液中呈红色；滴至最后一滴恰好褪色且半分钟不回色，即为滴定终点。", "滴定管须用待装液润洗、排出气泡，读数时视线与凹液面最低处相平，避免产生系统误差。"],
+  phases: ["准备中","滴定中","滴定完成"],
+  initState: function () { return { filled: false, titrating: false, volume: 0, phase: 'setup', verdict: '' }; },
+  checklist: [{"key":"filled","text":"酸式滴定管装满已知浓度 HCl"},{"key":"volume","text":"逐滴加入 HCl，接近终点减慢"},{"text":"准确判断滴定终点（酚酞刚好褪色）","check":s=>s.phase==='done'}],
+  checklistItems: [{"text":"滴定管装液","key":"filled"},{"text":"排气泡","key":"volume"},{"text":"滴定读数","key":"volume"},{"text":"终点判断","key":"volume"}],
+  svg: `\n    <!-- 酸式滴定管 -->\n    <g id="burette">\n      <rect x="380" y="40" width="28" height="20" fill="#a0b0c0"/>\n      <rect x="372" y="60" width="44" height="8" fill="none" stroke="#5a7090" stroke-width="2"/>\n      <rect x="378" y="68" width="32" height="300" fill="none" stroke="#5a7090" stroke-width="2"/>\n      <!-- 刻度 -->\n      <line x1="394" y1="70" x2="404" y2="70" stroke="#5a7090" stroke-width="1"/><line x1="394" y1="130" x2="404" y2="130" stroke="#5a7090" stroke-width="1"/><line x1="394" y1="190" x2="404" y2="190" stroke="#5a7090" stroke-width="1"/><line x1="394" y1="250" x2="404" y2="250" stroke="#5a7090" stroke-width="1"/><line x1="394" y1="310" x2="404" y2="310" stroke="#5a7090" stroke-width="1"/><line x1="394" y1="370" x2="404" y2="370" stroke="#5a7090" stroke-width="1"/>\n      <!-- HCl 液体 -->\n      <rect id="hcl-liquid" x="380" y="68" width="28" height="0" fill="#4a90e2" opacity=".7"/>\n      <text x="394" y="30" text-anchor="middle" font-size="10" fill="#627386" font-weight="600">0.1 mol/L HCl</text>\n    </g>\n    <!-- 开关 -->\n    <g id="tap" class="hit" data-object="tap" transform="translate(394,372)">\n      <circle r="10" fill="#627386" stroke="#34445a" stroke-width="2"/>\n      <path d="M-5 0 L5 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/>\n      <text y="30" text-anchor="middle" font-size="9" fill="#627386">开关</text>\n    </g>\n    <!-- 锥形瓶 -->\n    <g id="flask" class="hit" data-object="flask">\n      <path d="M300 400 L350 300 Q350 290 360 290 L430 290 Q440 290 440 300 L490 400 Q490 420 470 420 L320 420 Q300 420 300 400 Z" fill="none" stroke="#5a7090" stroke-width="2"/>\n      <!-- NaOH + 酚酞（红色） -->\n      <path id="naoh-liquid" d="M310 380 Q395 370 480 380 L480 415 Q480 420 475 420 L315 420 Q310 420 310 415 Z" fill="#e04080" opacity=".7"/>\n      <text x="395" y="445" text-anchor="middle" font-size="10" fill="#627386">待测 NaOH + 酚酞</text>\n    </g>\n    <text x="400" y="500" text-anchor="middle" font-size="11" fill="#6a7484">滴定管液面：<tspan id="vol-read" fill="#d88a48" font-weight="600">0.00</tspan> mL</text>\n  `,
+  actions: {
+    'tap': function (obj, c) {
+      if (!c.state.filled) { c.toast('先装液'); return; }
+      if (c.state.phase === 'done') { c.toast('滴定已完成'); return; }
+      c.state.titrating = !c.state.titrating;
+      c.toast(c.state.titrating ? '滴流开始（再次点击暂停）' : '已暂停', 1200, c.state.titrating ? 'ok' : '');
+      if (c.state.titrating && c.state.phase !== 'reaction') {
+        c.state.phase = 'reaction'; c.$('#phase-label').textContent = '阶段：滴定中';
+        c.startReaction();
+      } else if (!c.state.titrating && c.state.phase === 'reaction') {
+        clearInterval(c.state._iv); delete c.state._iv;
+      }
+    },
+    'flask': function (obj, c) {
+      if (!c.state.filled) {
+        c.state.filled = true;
+        c.state.phase = 'setup';
+        c.addLog('酸式滴定管装入 0.1000 mol/L HCl 标准液', 'ev');
+        c.addLog('锥形瓶中移取 20.00 mL 未知浓度 NaOH，滴加 2-3 滴酚酞', 'ev');
+        c.$('#hcl-liquid').setAttribute('height', 340);
+        c.toast('装液完成，点击滴定管开关开始滴定', 2000, 'ok');
+      } else if (c.state.phase === 'done') {
+        c.toast(`终点：用去 HCl 体积约 ${c.state.volume.toFixed(2)} mL`);
+      }
+    },
+    'burette': function (obj, c) {
+      if (!c.state.filled) { c.state.filled = true; c.$('#hcl-liquid').setAttribute('height', 340); c.toast('装液完成', 1200, 'ok'); }
+      else c.toast('滴定管已装液');
+    },
+  },
+  reaction: function (s, c) {
+    if (!s.titrating) return;
+    /* 每 tick 加 0.05 mL（快滴）*/
+    const step = s.volume > 18 ? 0.02 : 0.05; /* 终点前减慢 */
+    s.volume += step;
+    c.$('#hcl-liquid').setAttribute('height', Math.max(0, 340 - s.volume * 12));
+    c.$('#vol-read').textContent = s.volume.toFixed(2);
+    /* 酚酞颜色逐渐变浅，在 20-21 mL 间褪色 */
+    let op = 0.7;
+    if (s.volume > 18) op = Math.max(0, 0.7 - (s.volume - 18) * 1.5);
+    c.$('#naoh-liquid').setAttribute('opacity', op);
+    /* 终点判断：20.00 mL 刚好完全反应（假设） */
+    if (s.volume >= 20.0 && !s._exactEnd) {
+      /* 允许 ±0.5 mL 的偏差 */
+      const diff = Math.abs(s.volume - 20.0);
+      s._exactEnd = diff < 0.1 ? '完美' : diff < 0.3 ? '良好' : diff < 0.5 ? '一般' : null;
+      if (s._exactEnd) {
+        s.titrating = false;
+        setTimeout(() => {
+          c.addLog(`酚酞恰好褪色，到达滴定终点！用去 HCl = ${s.volume.toFixed(2)} mL`, 'ok');
+          c.addLog(`NaOH 浓度 ≈ ${s.volume / 20.0 * 0.1000} mol/L`, 'ev');
+          c.toast(`滴定终点（${s._exactEnd}）`, 2500, 'ok');
+        }, 50);
+        return 'done';
+      }
+    }
+    if (s.volume >= 25) { /* 过终点 */
+      s.titrating = false;
+      c.addLog('HCl 加得过多！溶液变无色且不再恢复', 'danger');
+      s.overtitrated = true;
+      return 'done';
+    }
+  },
+  assess: function (s, c) {
+    if (s.overtitrated) { s.score = 60; s.verdict = '滴定过量，误差较大'; }
+    else if (s._exactEnd === '完美') { s.score = 100; s.verdict = '滴定完美！终点判断准确'; }
+    else if (s._exactEnd === '良好') { s.score = 90; s.verdict = '滴定良好，误差小'; }
+    else if (s._exactEnd === '一般') { s.score = 75; s.verdict = '滴定有误差，终点判断偏晚'; }
+    else { s.score = 50; s.verdict = '未完成滴定'; }
+  },
+};;
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

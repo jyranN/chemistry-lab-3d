@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>乙醇的燃烧与催化氧化 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `乙醇的燃烧与催化氧化`,
+  eq: `C₂H₅OH + 3 O₂ → 2 CO₂ + 3 H₂O（燃烧） / 2 C₂H₅OH + O₂ → 2 CH₃CHO + 2 H₂O（催化）`,
+  brief: `乙醇淡蓝色火焰，铜丝催化氧化生成乙醛`,
+  goals: ["观察乙醇燃烧的淡蓝色火焰", "理解铜催化氧化的循环原理", "认识醇被氧化为醛的过程"],
+  principle: ["乙醇燃烧：C₂H₅OH + 3 O₂ → 2 CO₂ + 3 H₂O，放出大量热。", "催化氧化分两步：2 Cu + O₂ → 2 CuO（铜丝变黑）；CuO + C₂H₅OH → CH₃CHO + Cu + H₂O（铜丝恢复红色）。", "铜在反应前后质量与性质不变，起催化剂作用，把乙醇氧化为有刺激性气味的乙醛。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: function () { return { lit: false, catalyst: false, oxidized: false, phase: 'setup' }; },
+  checklist: [{"key":"lit","text":"点燃酒精灯，观察淡蓝色火焰"},{"key":"catalyst","text":"将铜丝烧至红热"},{"key":"oxidized","text":"趁热插入乙醇中，观察铜丝颜色变化"}],
+  checklistItems: [{"text":"点燃","key":"lit"},{"text":"烧铜丝","key":"catalyst"},{"text":"插入乙醇","key":"oxidized"},{"text":"闻到刺激性气味","key":"oxidized"}],
+  svg: `\n    <!-- 酒精灯 -->\n    <g id="flame">\n      <path d="M400 200 Q380 250 390 310 Q395 280 400 270 Q405 280 410 310 Q420 250 400 200 Z" fill="#2a5aa0" opacity="0"/>\n      <path d="M400 230 Q392 260 396 295 Q398 280 400 275 Q402 280 404 295 Q408 260 400 230 Z" fill="#4a90e2" opacity="0"/>\n    </g>\n    <g id="burner" class="hit" data-object="burner">\n      <rect x="370" y="310" width="60" height="20" rx="4" fill="#627386"/>\n      <rect x="360" y="330" width="80" height="90" rx="8" fill="#8a96a4" stroke="#444" stroke-width="2"/>\n    </g>\n    <!-- 试管（乙醇） -->\n    <g id="eth-tube" class="hit" data-object="eth-tube">\n      <path d="M520 180 L520 380 Q520 410 545 410 Q570 410 570 380 L570 180" fill="none" stroke="#5a7090" stroke-width="2"/>\n      <rect id="eth-liquid" x="522" y="300" width="46" height="108" fill="rgba(180,210,240,.5)"/>\n      <text x="545" y="172" text-anchor="middle" font-size="10" fill="#627386">无水乙醇</text>\n    </g>\n    <!-- 铜丝 -->\n    <g id="copper" class="hit" data-object="copper" transform="translate(545,100)">\n      <path d="M-2 0 Q-15 10 -20 30 Q-15 50 -2 60" fill="none" stroke="#d88a48" stroke-width="4" stroke-linecap="round"/>\n      <circle cx="0" cy="58" r="5" fill="#d88a48"/>\n    </g>\n    <text x="400" y="500" text-anchor="middle" font-size="11" fill="#6a7484">铜丝先烧红再插入乙醇中 → 催化氧化</text>\n  `,
+  actions: {
+    'burner': function (obj, c) {
+      if (c.state.lit) { c.toast('酒精灯已点燃'); return; }
+      c.state.lit = true;
+      c.addLog('点燃酒精灯，观察到淡蓝色火焰（乙醇燃烧）', 'ev');
+      c.$$('#flame path').forEach(p => { if (p.getAttribute('opacity') === '0') p.setAttribute('opacity', '.9'); });
+      c.toast('火焰点燃', 1200, 'ok');
+    },
+    'copper': function (obj, c) {
+      if (!c.state.lit) { c.toast('先点燃酒精灯加热铜丝'); return; }
+      if (!c.state.catalyst) {
+        c.state.catalyst = true;
+        c.addLog('将铜丝放在火焰上烧至红热（表面变黑：2 Cu + O₂ → 2 CuO）', 'ev');
+        c.toast('铜丝烧红了', 1200, 'ok');
+        c.$$('#copper path, #copper circle').forEach(el => el.setAttribute('stroke', '#2a2a2a'));
+      } else if (!c.state.oxidized) {
+        c.state.oxidized = true;
+        c.state.phase = 'reaction';
+        c.addLog('趁热将铜丝插入乙醇溶液中', 'ev');
+        c.startReaction();
+      }
+    },
+    'eth-tube': function (obj, c) {
+      c.toast('试管里是无水乙醇（C₂H₅OH）');
+    },
+  },
+  reaction: function (s, c) {
+    /* 铜丝从黑色变回红色 */
+    const p = Math.min(1, (c.state?._tick || 0) / 30);
+    c.state._tick = (c.state._tick || 0) + 1;
+    c.$('#copper path').setAttribute('stroke', p < 0.5 ? '#a04020' : '#d88a48');
+    if (p >= 1) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('铜丝由黑色重新变回亮红色', 'ok');
+    c.addLog('同时闻到刺激性气味（生成乙醛 CH₃CHO）', 'warn');
+    c.addLog('反应原理：铜做催化剂，乙醇被氧气氧化成乙醛', 'ev');
+    s.phase = 'done';
+  },
+  assess: function (s, c) {
+    s.score = 100;
+    s.verdict = '催化氧化成功，观察到铜丝颜色循环变化';
+  },
+};;
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>

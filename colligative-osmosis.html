@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>渗透现象 · 交互式实验</title>
+<script src="engine.js" defer></script>
+</head>
+<body>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+const EXP_CONFIG = {
+  title: `渗透现象`,
+  eq: `π = cRT`,
+  brief: `半透膜两侧存在浓度差，溶剂分子定向移动使液柱上升`,
+  goals: ["观察渗透现象与液面差", "理解半透膜的选择透过性", "了解渗透压的实际意义"],
+  principle: ["半透膜只允许水分子等小分子通过，蔗糖分子不能透过。", "浓度差使水分子净流向漏斗内，液柱上升产生静水压，平衡时的压强即渗透压：π = cRT。", "渗透作用广泛存在：植物根细胞吸水、人体输液须用等渗溶液都依赖渗透压原理。"],
+  phases: ["准备中","反应进行中","反应完成"],
+  initState: { sugar: false, rise: false, _tick: 0 },
+  checklist: [
+    { key: 'sugar', text: '向漏斗中注入蔗糖溶液' },
+    { key: 'rise', text: '观察到漏斗内液柱上升' },
+    { text: '能解释渗透压与浓度差的关系', check: s => s.rise }
+  ],
+  checklistItems: [
+    { text: '注入蔗糖溶液', key: 'sugar' },
+    { text: '液柱上升', key: 'rise' }
+  ],
+  svg: `
+    <rect x="0" y="450" width="800" height="90" fill="#d8dee6"/>
+    <rect x="0" y="450" width="800" height="3" fill="#b0b8c4"/>
+
+    <!-- 烧杯（清水） -->
+    <rect x="290" y="330" width="220" height="120" rx="8" fill="rgba(215,232,245,.18)" stroke="#5a7090" stroke-width="2.5"/>
+    <rect id="os-water" x="294" y="352" width="212" height="94" fill="rgba(160,200,235,.45)"/>
+    <text x="400" y="442" text-anchor="middle" font-size="10" fill="#627386">蒸馏水</text>
+
+    <!-- 倒置漏斗 -->
+    <g class="hit" data-object="sugar">
+      <rect x="388" y="140" width="24" height="160" fill="rgba(200,225,240,.18)" stroke="#5a7090" stroke-width="2.5"/>
+      <path d="M362 300 L438 300 L466 340 L334 340 Z" fill="rgba(200,225,240,.18)" stroke="#5a7090" stroke-width="2.5"/>
+      <path id="os-fill" d="M366 302 L434 302 L460 336 L340 336 Z" fill="rgba(110,175,215,.5)" opacity="0"/>
+      <rect x="334" y="338" width="132" height="7" fill="#e2c39a" stroke="#c9a878" stroke-width="1"/>
+      <text x="400" y="132" text-anchor="middle" font-size="10" fill="#627386">漏斗（蔗糖溶液）</text>
+    </g>
+
+    <!-- 液柱 -->
+    <rect id="os-col" x="390" y="248" width="20" height="54" fill="rgba(95,160,205,.75)" opacity="0"/>
+    <g class="hit" data-object="level">
+      <text x="432" y="232" font-size="11" fill="#2a4060">液柱</text>
+      <path d="M426 226 L414 228 L414 236" fill="none" stroke="#2a4060" stroke-width="1.5"/>
+    </g>
+
+    <!-- 半透膜 -->
+    <g class="hit" data-object="membrane">
+      <text x="482" y="360" font-size="10" fill="#627386">半透膜</text>
+      <path d="M470 352 L462 340" stroke="#627386" stroke-width="1.5"/>
+    </g>
+
+    <!-- 蔗糖溶液瓶 -->
+    <g class="hit" data-object="sugar">
+      <rect x="110" y="330" width="70" height="94" rx="10" fill="rgba(215,235,245,.3)" stroke="#5a7090" stroke-width="2"/>
+      <rect x="114" y="368" width="62" height="52" rx="6" fill="rgba(110,175,215,.55)"/>
+      <rect x="128" y="318" width="34" height="14" rx="3" fill="#8a96a4"/>
+      <text x="145" y="444" text-anchor="middle" font-size="10" fill="#627386">蔗糖溶液</text>
+    </g>
+
+    <text x="400" y="500" text-anchor="middle" font-size="11" fill="#6a7484">水分子透过半透膜进入浓度高的一侧，液柱因此上升</text>
+  `,
+  actions: {
+    'sugar': function (obj, c) {
+      if (c.state.sugar) { c.toast('漏斗内外已经存在液面差'); return; }
+      c.state.sugar = true;
+      c.$('#os-fill').setAttribute('opacity', '1');
+      c.$('#os-col').setAttribute('opacity', '1');
+      c.addLog('把蔗糖溶液注入漏斗，用半透膜封住漏斗口后倒置在蒸馏水中', 'ev');
+      c.toast('开始观察渗透现象', 1200, 'ok');
+      c.startReaction();
+    },
+    'membrane': function (obj, c) {
+      c.addLog('半透膜只允许水分子通过，蔗糖分子不能通过', 'ev');
+      c.toast('半透膜具有选择透过性');
+    },
+    'level': function (obj, c) {
+      if (c.state.sugar) c.toast('漏斗内液柱高于烧杯液面，说明产生了渗透压');
+      else c.toast('先向漏斗中注入蔗糖溶液');
+    }
+  },
+  reaction: function (s, c) {
+    s._tick++;
+    const t = s._tick;
+    const p = Math.min(1, t / 45);
+    const col = c.$('#os-col');
+    col.setAttribute('y', (248 - p * 78).toFixed(1));
+    col.setAttribute('height', (54 + p * 78).toFixed(1));
+    const w = c.$('#os-water');
+    w.setAttribute('y', (352 + p * 8).toFixed(1));
+    w.setAttribute('height', (94 - p * 8).toFixed(1));
+    if (p >= .9) s.rise = true;
+    if (t >= 55) return 'done';
+  },
+  onDone: function (s, c) {
+    c.addLog('漏斗内液柱明显上升，两侧产生液面差', 'ok');
+    c.addLog('渗透压 π = cRT，浓度差越大，液柱上升越高', 'ev');
+  },
+  assess: function (s, c) {
+    s.score = (s.sugar ? 50 : 0) + (s.rise ? 50 : 0);
+    s.verdict = s.rise ? '成功观察到渗透现象' : '未观察到液柱上升';
+  },
+  onReset: function (s) {
+    s.sugar = false; s.rise = false; s._tick = 0;
+    const fill = document.querySelector('#os-fill'); if (fill) fill.setAttribute('opacity', '0');
+    const col = document.querySelector('#os-col');
+    if (col) { col.setAttribute('opacity', '0'); col.setAttribute('y', '248'); col.setAttribute('height', '54'); }
+    const w = document.querySelector('#os-water');
+    if (w) { w.setAttribute('y', '352'); w.setAttribute('height', '94'); }
+  }
+};
+LaunchExp(EXP_CONFIG);
+});
+</script>
+</body>
+</html>
